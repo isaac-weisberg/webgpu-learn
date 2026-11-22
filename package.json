@@ -7,9 +7,17 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build:watch": "tsc --watch",
+    "html:watch": "cpx \"src/**/*.html\" build --watch",
+    "src:watch": "cpx \"src/**/*.ts\" build/src --watch",
+    "serve": "browser-sync start --server build --files 'build/**/*'",
+    "dev": "concurrently \"npm:build:watch\" \"npm:html:watch\" \"npm:src:watch\" \"npm:serve\""
   },
   "devDependencies": {
+    "@webgpu/types": "^0.1.74",
+    "browser-sync": "^3.0.4",
+    "concurrently": "^10.0.7",
+    "cpx": "^1.5.0",
     "typescript": "^7.0.2"
   }
 }
