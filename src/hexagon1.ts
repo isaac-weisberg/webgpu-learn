@@ -1,71 +1,57 @@
-// ==========================================
-// 1. ZONE — 8 vertices
-// Bounding box:
-// x: [-0.1, 0.8]
-// y: [-0.3, 0.8]
-// ==========================================
-
+// Zone: 8-point shape inside x ∈ [-0.1, 0.8], y ∈ [-0.3, 0.8]
+// Vertex 0 is an interior center point; vertices 1-8 are the outline (CCW).
+// Triangle fan: 8 triangles.
 export const zoneVertices = new Float32Array([
-    // x,      y
-    -0.10,    0.10,
-     0.05,   -0.20,
-     0.40,   -0.30,
-     0.72,   -0.12,
-     0.80,    0.30,
-     0.65,    0.65,
-     0.35,    0.80,
-     0.02,    0.55,
+  // center
+   0.35,  0.25,
+  // outline
+   0.50, -0.30,  // bottom (y min)
+   0.80, -0.05,  // right  (x max)
+   0.70,  0.50,
+   0.40,  0.80,  // top    (y max)
+   0.00,  0.65,
+  -0.10,  0.30,  // left   (x min)
+   0.00, -0.10,
+   0.20, -0.25,
 ]);
 
 export const zoneIndices = new Uint16Array([
-    0, 1, 2,
-    0, 2, 3,
-    0, 3, 4,
-    0, 4, 5,
-    0, 5, 6,
-    0, 6, 7,
+  0, 1, 2,
+  0, 2, 3,
+  0, 3, 4,
+  0, 4, 5,
+  0, 5, 6,
+  0, 6, 7,
+  0, 7, 8,
+  0, 8, 1,
 ]);
 
+// Two regular hexagons, side 0.6, sharing an edge, arranged along the
+// bottom-left -> top-right diagonal and centered on the origin.
+// Each hexagon: center vertex + 6 outline vertices (triangle fan, 6 triangles).
+const SIDE = 0.6;
+const CENTER_DIST = Math.sqrt(3) * SIDE;           // distance between centers (2 × apothem)
+const OFFSET = (CENTER_DIST / 2) * Math.SQRT1_2;   // per-axis offset of each center at 45°
+const centers = [
+  [-OFFSET, -OFFSET],  // bottom-left (~ -0.3674, -0.3674)
+  [ OFFSET,  OFFSET],  // top-right   (~  0.3674,  0.3674)
+];
 
-// ==========================================
-// 2. TWO HEXAGONS — 12 vertices
-// Bounding box:
-// x: [-0.75, 0.75]
-// y: [-0.75, 0.75]
-// ==========================================
+const verts: number[] = [];
+const idx: number[] = [];
 
-// Two hexagons, centered diagonally:
-// Top-left:  (-0.28,  0.28)
-// Bottom-right: (0.28, -0.28)
+centers.forEach(([cx, cy], h) => {
+  const base = h * 7;
+  verts.push(cx, cy);
+  for (let k = 0; k < 6; k++) {
+    // Vertices at 15° + 60k so that an edge faces the 45° diagonal
+    const a = Math.PI / 12 + k * Math.PI / 3;
+    verts.push(cx + SIDE * Math.cos(a), cy + SIDE * Math.sin(a));
+  }
+  for (let k = 0; k < 6; k++) {
+    idx.push(base, base + 1 + k, base + 1 + ((k + 1) % 6));
+  }
+});
 
-export const hexagonVertices = new Float32Array([
-    // Hexagon 1 — center (-0.28, 0.28)
-    -0.28,  0.48,
-    -0.107, 0.38,
-    -0.107, 0.18,
-    -0.28,  0.08,
-    -0.453, 0.18,
-    -0.453, 0.38,
-
-    // Hexagon 2 — center (0.28, -0.28)
-     0.28, -0.08,
-     0.453, -0.18,
-     0.453, -0.38,
-     0.28,  -0.48,
-     0.107, -0.38,
-     0.107, -0.18,
-]);
-
-export const hexagonIndices = new Uint16Array([
-    // Hexagon 1
-    0, 1, 2,
-    0, 2, 3,
-    0, 3, 4,
-    0, 4, 5,
-
-    // Hexagon 2
-    6, 7, 8,
-    6, 8, 9,
-    6, 9, 10,
-    6, 10, 11,
-]);
+export const hexagonVertices = new Float32Array(verts);
+export const hexagonIndices = new Uint16Array(idx);
