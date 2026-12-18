@@ -13,8 +13,8 @@ const context = canvas!.getContext("webgpu")!;
 const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
 
 context.configure({
-  device: device,
-  format: canvasFormat,
+    device: device,
+    format: canvasFormat,
 });
 
 const zoneVertexBuffer = device.createBuffer({
@@ -46,120 +46,107 @@ device.queue.writeBuffer(zoneIndexBuffer, 0, hexagon1.zoneIndices)
 device.queue.writeBuffer(hexagonVertexBuffer, 0, hexagon1.hexagonVertices)
 device.queue.writeBuffer(hexagonIndexBuffer, 0, hexagon1.hexagonIndices)
 
-const encoder = device.createCommandEncoder();
+async function getShaderText(url: URL) {
+    const res = await fetch(url)
+    return await res.text()
+}
 
-const texture = context.getCurrentTexture()
-
-const clear = encoder.beginRenderPass({
-  colorAttachments: [{
-     view: texture.createView(),
-     loadOp: "clear",
-     clearValue: { r: 0.3, g: 0.7, b: 0.7, a: 0.5 },
-     storeOp: "store",
-  }]
-});
-
-clear.end();
-
-const zoneShaderModule = device.createShaderModule({
-  label: 'Zone shader',
-  code: `
-    @vertex
-    fn vertexMain(@location(0) pos: vec2f) ->
-      @builtin(position) vec4f {
-      return vec4f(pos, 0, 1);
-    }
-
-    @fragment
-    fn fragmentMain() -> @location(0) vec4f {
-      return vec4f(0.6, 0.2, 0.2, 1);
-    }
-  `
-});
 const hexagonShaderModule = device.createShaderModule({
-  label: 'Zone shader',
-  code: `
-    @vertex
-    fn vertexMain(@location(0) pos: vec2f) ->
-      @builtin(position) vec4f {
-      return vec4f(pos, 0, 1);
-    }
-
-    @fragment
-    fn fragmentMain() -> @location(0) vec4f {
-      return vec4f(0.1, 0.2, 0.9, 1);
-    }
-  `
+    label: 'Zone shader',
+    code: await getShaderText(new URL('/drawHexagon1.wgsl', import.meta.url)),
 });
 
 const vertexBufferLayout: GPUVertexBufferLayout = {
-  arrayStride: 8,
-  attributes: [{
-    format: "float32x2",
-    offset: 0,
-    shaderLocation: 0,
-  }],
+    arrayStride: 8,
+    attributes: [{
+        format: "float32x2",
+        offset: 0,
+        shaderLocation: 0,
+    }],
 };
 
-const zonePipeline = device.createRenderPipeline({
-  label: "Zone pipeline",
-  layout: "auto",
-  vertex: {
-    module: zoneShaderModule,
-    entryPoint: "vertexMain",
-    buffers: [vertexBufferLayout]
-  },
-  fragment: {
-    module: zoneShaderModule,
-    entryPoint: "fragmentMain",
-    targets: [{
-      format: canvasFormat
-    }]
-  }
-});
-
 const hexagonPipeline = device.createRenderPipeline({
-  label: "Hexagon pipeline",
-  layout: "auto",
-  vertex: {
-    module: hexagonShaderModule,
-    entryPoint: "vertexMain",
-    buffers: [vertexBufferLayout]
-  },
-  fragment: {
-    module: hexagonShaderModule,
-    entryPoint: "fragmentMain",
-    targets: [{
-      format: canvasFormat
-    }]
-  }
+    label: "Hexagon pipeline",
+    layout: "auto",
+    vertex: {
+        module: hexagonShaderModule,
+        entryPoint: "vertexMain",
+        buffers: [vertexBufferLayout]
+    },
+    fragment: {
+        module: hexagonShaderModule,
+        entryPoint: "fragmentMain",
+        targets: [{
+            format: canvasFormat
+        }]
+    }
 });
 
-const drawZone = encoder.beginRenderPass({
-    colorAttachments: [{
-        view: texture.createView(),
-        loadOp: "load",
-        storeOp: "store",
-    }],
-})
-drawZone.setPipeline(zonePipeline)
-drawZone.setVertexBuffer(0, zoneVertexBuffer)
-drawZone.setIndexBuffer(zoneIndexBuffer, 'uint16')
-drawZone.drawIndexed(hexagon1.zoneIndices.length)
-drawZone.end()
+class Color4 {
+    readonly array: Float32Array
+    readonly buffer: GPUBuffer
 
-const drawScratched = encoder.beginRenderPass({
-    colorAttachments: [{
-        view: texture.createView(),
-        loadOp: "load",
-        storeOp: "store",
-    }],
-})
-drawScratched.setPipeline(hexagonPipeline)
-drawScratched.setVertexBuffer(0, hexagonVertexBuffer)
-drawScratched.setIndexBuffer(hexagonIndexBuffer, 'uint16')
-drawScratched.drawIndexed(hexagon1.hexagonIndices.length)
-drawScratched.end()
+    constructor(device: GPUDevice, vals: number[], usage: GPUBufferUsageFlags) {
+        if (vals.length != 4) {
+            throw `color vector with ${vals.length} elems`
+        }
+        this.array = new Float32Array(vals)
+        this.buffer = device.createBuffer({
+            size: this.array.byteLength,
+            usage: usage | GPUBufferUsage.COPY_DST,
+        })
 
-const commandBuffer = encoder.finish();
-device.queue.submit([commandBuffer]);
+        device.queue.writeBuffer(this.buffer, 0, this.array)
+    }
+}
+
+const hexagonFlatColorForHex = new Color4(device, [0.1, 0.2, 0.9, 1], GPUBufferUsage.UNIFORM)
+const hexagonFlatColorForZone = new Color4(device, [0.6, 0.2, 0.2, 1], GPUBufferUsage.UNIFORM)
+
+const hexagonBindGroupForHex = device.createBindGroup({
+    label: 'hexagonBindGroup',
+    entries: [{
+        binding: 0,
+        resource: hexagonFlatColorForHex.buffer,
+    }],
+    layout: hexagonPipeline.getBindGroupLayout(0),
+})
+const hexagonBindGroupForZone = device.createBindGroup({
+    label: 'hexagonBindGroup',
+    entries: [{
+        binding: 0,
+        resource: hexagonFlatColorForZone.buffer,
+    }],
+    layout: hexagonPipeline.getBindGroupLayout(0),
+})
+
+function render() {
+    const encoder = device.createCommandEncoder();
+    
+    const drawZone = encoder.beginRenderPass({
+        colorAttachments: [{
+            view: context.getCurrentTexture().createView(),
+            loadOp: "clear",
+            clearValue: { r: 0.3, g: 0.7, b: 0.7, a: 0.5 },
+            storeOp: "store",
+        }],
+    })
+    drawZone.setPipeline(hexagonPipeline)
+    drawZone.setVertexBuffer(0, zoneVertexBuffer)
+    drawZone.setIndexBuffer(zoneIndexBuffer, 'uint16')
+    drawZone.setBindGroup(0, hexagonBindGroupForHex)
+    drawZone.drawIndexed(hexagon1.zoneIndices.length)
+
+    drawZone.setPipeline(hexagonPipeline)
+    drawZone.setVertexBuffer(0, hexagonVertexBuffer)
+    drawZone.setIndexBuffer(hexagonIndexBuffer, 'uint16')
+    drawZone.setBindGroup(0, hexagonBindGroupForZone)
+    drawZone.drawIndexed(hexagon1.hexagonIndices.length)
+
+    drawZone.end()
+
+    const commandBuffer = encoder.finish();
+    device.queue.submit([commandBuffer]);
+}
+
+render()
