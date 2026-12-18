@@ -1,6 +1,19 @@
+struct VertexInput {
+    @location(0) position: vec2<f32>,
+    @location(1) uv: vec2<f32>,
+};
+
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+};
+
 @vertex
-fn vertexMain(@location(0) pos: vec2f) -> @builtin(position) vec4f {
-    return vec4f(pos, 0, 1);
+fn vertexMain(in: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    out.position = vec4(in.position, 0, 1);
+    out.uv = in.uv;
+    return out;
 }
 
 struct Params {
@@ -10,6 +23,6 @@ struct Params {
 @group(0) @binding(0) var<uniform> params: Params;
 
 @fragment
-fn fragmentMain() -> @location(0) vec4f {
-    return params.color;
+fn fragmentMain(in: VertexOutput) -> @location(0) vec4f {
+    return vec4(in.uv, params.color[2], params.color[3]);
 }

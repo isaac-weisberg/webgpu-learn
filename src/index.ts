@@ -17,6 +17,27 @@ context.configure({
     format: canvasFormat,
 });
 
+const msaaSamples = 4
+
+const msaaColorBuf = device.createTexture({ 
+    size: [canvas.width, canvas.height], 
+    format: 'bgra8unorm', 
+    sampleCount: msaaSamples, 
+    usage: GPUTextureUsage.RENDER_ATTACHMENT 
+});
+
+function lazyClipSpaceToUv(item: number): number {
+    // assuming all vertices are in clip space
+    // -1 => -1 + 1 = 0; 0 * 0.5 = 0
+    // -0.5 => -0.5 + 1 = 0.5; 0.5 * 0.5 = 0.25
+    // 0.5 => 0.5 + 1 = 1.5; 1.5 * 0.5 = 0.75
+    // 1 => 1 + 1 = 2; 2 * 0.5 = 1 okay seems legit
+    return (item + 1) * 0.5
+}
+
+const hexagonUvs = hexagon1.hexagonVertices.map(lazyClipSpaceToUv)
+const zoneUvs = hexagon1.zoneVertices.map(lazyClipSpaceToUv)
+
 const zoneVertexBuffer = device.createBuffer({
     label: 'zoneVertexBuffer',
     size: hexagon1.zoneVertices.byteLength,
@@ -27,6 +48,12 @@ const zoneIndexBuffer = device.createBuffer({
     label: 'zoneIndexBuffer',
     size: hexagon1.zoneIndices.byteLength,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+})
+
+const zoneUvBuffer = device.createBuffer({
+    label: 'zoneUvBuffer',
+    size: zoneUvs.byteLength,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
 })
 
 const hexagonVertexBuffer = device.createBuffer({
@@ -40,11 +67,18 @@ const hexagonIndexBuffer = device.createBuffer({
     size: hexagon1.hexagonIndices.byteLength,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
 })
+const hexagonUvBuffer = device.createBuffer({
+    label: 'hexagonUvBuffer',
+    size: hexagonUvs.byteLength,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+})
 
 device.queue.writeBuffer(zoneVertexBuffer, 0, hexagon1.zoneVertices)
 device.queue.writeBuffer(zoneIndexBuffer, 0, hexagon1.zoneIndices)
+device.queue.writeBuffer(zoneUvBuffer, 0, zoneUvs)
 device.queue.writeBuffer(hexagonVertexBuffer, 0, hexagon1.hexagonVertices)
 device.queue.writeBuffer(hexagonIndexBuffer, 0, hexagon1.hexagonIndices)
+device.queue.writeBuffer(hexagonUvBuffer, 0, hexagonUvs)
 
 async function getShaderText(url: URL) {
     const res = await fetch(url)
@@ -57,11 +91,20 @@ const hexagonShaderModule = device.createShaderModule({
 });
 
 const vertexBufferLayout: GPUVertexBufferLayout = {
-    arrayStride: 8,
+    arrayStride: hexagon1.hexagonVertices.BYTES_PER_ELEMENT * 2, // assuming zoneVertices have this same stride
     attributes: [{
         format: "float32x2",
         offset: 0,
         shaderLocation: 0,
+    }],
+};
+
+const uvBufferLayout: GPUVertexBufferLayout = {
+    arrayStride: hexagonUvs.BYTES_PER_ELEMENT * 2, // assuming zoneUvs have this same stride
+    attributes: [{
+        format: "float32x2",
+        offset: 0,
+        shaderLocation: 1,
     }],
 };
 
@@ -71,7 +114,7 @@ const hexagonPipeline = device.createRenderPipeline({
     vertex: {
         module: hexagonShaderModule,
         entryPoint: "vertexMain",
-        buffers: [vertexBufferLayout]
+        buffers: [vertexBufferLayout, uvBufferLayout]
     },
     fragment: {
         module: hexagonShaderModule,
@@ -79,6 +122,10 @@ const hexagonPipeline = device.createRenderPipeline({
         targets: [{
             format: canvasFormat
         }]
+    },
+    multisample: {
+        alphaToCoverageEnabled: true,
+        count: msaaSamples,
     }
 });
 
@@ -125,20 +172,23 @@ function render() {
     
     const drawZone = encoder.beginRenderPass({
         colorAttachments: [{
-            view: context.getCurrentTexture().createView(),
+            view: msaaColorBuf.createView(),
             loadOp: "clear",
             clearValue: { r: 0.3, g: 0.7, b: 0.7, a: 0.5 },
             storeOp: "store",
+            resolveTarget: context.getCurrentTexture().createView(),
         }],
     })
     drawZone.setPipeline(hexagonPipeline)
     drawZone.setVertexBuffer(0, zoneVertexBuffer)
+    drawZone.setVertexBuffer(1, zoneUvBuffer)
     drawZone.setIndexBuffer(zoneIndexBuffer, 'uint16')
     drawZone.setBindGroup(0, hexagonBindGroupForHex)
     drawZone.drawIndexed(hexagon1.zoneIndices.length)
 
     drawZone.setPipeline(hexagonPipeline)
     drawZone.setVertexBuffer(0, hexagonVertexBuffer)
+    drawZone.setVertexBuffer(1, hexagonUvBuffer)
     drawZone.setIndexBuffer(hexagonIndexBuffer, 'uint16')
     drawZone.setBindGroup(0, hexagonBindGroupForZone)
     drawZone.drawIndexed(hexagon1.hexagonIndices.length)
