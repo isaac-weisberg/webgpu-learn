@@ -20,9 +20,22 @@ struct Params {
   color: vec4f,
 }
 
-@group(0) @binding(0) var<uniform> params: Params;
+@group(0) @binding(0) var<uniform> params: Params;      
+@group(0) @binding(1) var anSampler: sampler;
+@group(0) @binding(2) var anTexture: texture_2d<f32>;
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4f {
-    return vec4(in.uv, params.color[2], params.color[3]);
+    var sample = textureSample(anTexture, anSampler, in.uv);
+
+    return vec4(
+        average(sample[0], params.color[0]), 
+        average(sample[1], params.color[1]),
+        average(sample[2], params.color[2]),
+        average(sample[3], params.color[3]),
+    );
+}
+
+fn average(c1: f32, c2: f32) -> f32 {
+    return (c1 + c2) * 0.5;
 }

@@ -12,7 +12,8 @@
     "src:watch": "cpx \"src/**/*.ts\" build/src --watch",
     "serve": "browser-sync start --server build --files 'build/**/*'",
     "wgsl:watch": "cpx \"src/**/*.wgsl\" build --watch",
-    "dev": "concurrently \"npm:build:watch\" \"npm:html:watch\" \"npm:src:watch\" \"npm:wgsl:watch\" \"npm:serve\""
+    "res:watch": "cpx \"res/**/*\" build/res --watch",
+    "dev": "concurrently \"npm:build:watch\" \"npm:html:watch\" \"npm:src:watch\" \"npm:wgsl:watch\" \"npm:res:watch\" \"npm:serve\""
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",

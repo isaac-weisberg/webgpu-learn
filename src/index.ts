@@ -26,13 +26,20 @@ const msaaColorBuf = device.createTexture({
     usage: GPUTextureUsage.RENDER_ATTACHMENT 
 });
 
-function lazyClipSpaceToUv(item: number): number {
+function lazyClipSpaceToUv(item: number, index: number): number {
     // assuming all vertices are in clip space
     // -1 => -1 + 1 = 0; 0 * 0.5 = 0
     // -0.5 => -0.5 + 1 = 0.5; 0.5 * 0.5 = 0.25
     // 0.5 => 0.5 + 1 = 1.5; 1.5 * 0.5 = 0.75
     // 1 => 1 + 1 = 2; 2 * 0.5 = 1 okay seems legit
-    return (item + 1) * 0.5
+
+    const normalizedValue = (item + 1) * 0.5
+    // Assuming every second value is Y value
+    const isY = index % 2 == 1
+    if (isY) {
+        return 1 - normalizedValue
+    }
+    return normalizedValue
 }
 
 const hexagonUvs = hexagon1.hexagonVertices.map(lazyClipSpaceToUv)
@@ -79,6 +86,35 @@ device.queue.writeBuffer(zoneUvBuffer, 0, zoneUvs)
 device.queue.writeBuffer(hexagonVertexBuffer, 0, hexagon1.hexagonVertices)
 device.queue.writeBuffer(hexagonIndexBuffer, 0, hexagon1.hexagonIndices)
 device.queue.writeBuffer(hexagonUvBuffer, 0, hexagonUvs)
+
+async function loadImage(url: URL) {
+    const res = await fetch(url)
+
+    const blob = await res.blob()
+
+    const imageBitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' })
+
+    return imageBitmap
+}
+
+const monkeyBitmap = await loadImage(new URL('/res/monkeyTexture.jpg', import.meta.url))
+
+const monkeyTexture = device.createTexture({
+    format: 'bgra8unorm',
+    size: {
+        width: monkeyBitmap.width,
+        height: monkeyBitmap.height,
+    },
+    usage: GPUTextureUsage.COPY_DST 
+        | GPUTextureUsage.RENDER_ATTACHMENT
+        | GPUTextureUsage.TEXTURE_BINDING 
+})
+
+device.queue.copyExternalImageToTexture(
+    {source: monkeyBitmap}, 
+    {texture: monkeyTexture}, 
+    {width: monkeyBitmap.width, height: monkeyBitmap.height}
+)
 
 async function getShaderText(url: URL) {
     const res = await fetch(url)
@@ -150,20 +186,45 @@ class Color4 {
 const hexagonFlatColorForHex = new Color4(device, [0.1, 0.2, 0.9, 1], GPUBufferUsage.UNIFORM)
 const hexagonFlatColorForZone = new Color4(device, [0.6, 0.2, 0.2, 1], GPUBufferUsage.UNIFORM)
 
+const sampler = device.createSampler({
+    addressModeU: 'repeat',
+    addressModeV: 'repeat',
+})
+
 const hexagonBindGroupForHex = device.createBindGroup({
     label: 'hexagonBindGroup',
-    entries: [{
-        binding: 0,
-        resource: hexagonFlatColorForHex.buffer,
-    }],
+    entries: [
+        {
+            binding: 0,
+            resource: hexagonFlatColorForHex.buffer,
+        },
+        {
+            binding: 1,
+            resource: sampler,
+        },
+        {
+            binding: 2,
+            resource: monkeyTexture,
+        },
+    ],
     layout: hexagonPipeline.getBindGroupLayout(0),
 })
 const hexagonBindGroupForZone = device.createBindGroup({
     label: 'hexagonBindGroup',
-    entries: [{
-        binding: 0,
-        resource: hexagonFlatColorForZone.buffer,
-    }],
+    entries: [
+        {
+            binding: 0,
+            resource: hexagonFlatColorForZone.buffer,
+        },
+        {
+            binding: 1,
+            resource: sampler,
+        },
+        {
+            binding: 2,
+            resource: monkeyTexture,
+        },
+    ],
     layout: hexagonPipeline.getBindGroupLayout(0),
 })
 
