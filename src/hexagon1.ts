@@ -1,7 +1,7 @@
 // Zone: 8-point shape inside x ∈ [-0.1, 0.8], y ∈ [-0.3, 0.8]
 // Vertex 0 is an interior center point; vertices 1-8 are the outline (CCW).
 // Triangle fan: 8 triangles.
-export const zoneVertices = new Float32Array([
+export const zoneVertices = [
   // center
    0.35,  0.25,
   // outline
@@ -13,9 +13,9 @@ export const zoneVertices = new Float32Array([
   -0.10,  0.30,  // left   (x min)
    0.00, -0.10,
    0.20, -0.25,
-]);
+]
 
-export const zoneIndices = new Uint16Array([
+export const zoneIndices = [
   0, 1, 2,
   0, 2, 3,
   0, 3, 4,
@@ -24,7 +24,7 @@ export const zoneIndices = new Uint16Array([
   0, 6, 7,
   0, 7, 8,
   0, 8, 1,
-]);
+]
 
 // Two regular hexagons, side 0.6, sharing an edge, arranged along the
 // bottom-left -> top-right diagonal and centered on the origin.
@@ -53,5 +53,5 @@ centers.forEach(([cx, cy], h) => {
   }
 });
 
-export const hexagonVertices = new Float32Array(verts);
-export const hexagonIndices = new Uint16Array(idx);
+export const hexagonVertices = verts;
+export const hexagonIndices = idx;
