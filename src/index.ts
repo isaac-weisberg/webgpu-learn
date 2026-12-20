@@ -298,7 +298,7 @@ function render(timestamp: number) {
     monkeyController.update(timestamp)
     update(timestamp)
     encodeCommands()
-    needsRender = monkeyController.wantRender
+    needsRender = monkeyController.willWantToRenderMore
     if (needsRender) {
         waitingForRender = true
         requestAnimationFrame(render)
