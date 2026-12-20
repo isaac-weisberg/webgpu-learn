@@ -8,21 +8,24 @@ struct VertexOutput {
     @location(0) uv: vec2<f32>,
 };
 
+@group(0) @binding(0) var<uniform> modelTransform: mat4x4<f32>;
+
 @vertex
 fn vertexMain(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
-    out.position = vec4(in.position, 0, 1);
+    var _3dPosition = vec4(in.position, 0, 1);
+    out.position = modelTransform * _3dPosition;
     out.uv = in.uv;
     return out;
 }
 
-struct Params {
-  color: vec4f,
+struct FragmentParams {
+    color: vec4f,
 }
 
-@group(0) @binding(0) var<uniform> params: Params;      
-@group(0) @binding(1) var anSampler: sampler;
-@group(0) @binding(2) var anTexture: texture_2d<f32>;
+@group(1) @binding(0) var<uniform> params: FragmentParams;
+@group(1) @binding(1) var anSampler: sampler;
+@group(1) @binding(2) var anTexture: texture_2d<f32>;
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4f {

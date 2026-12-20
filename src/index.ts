@@ -1,5 +1,7 @@
 import { ArrayWithGPUBuffer, ArrayWithGPUBufferInput } from './ArrayWithGPUBuffer.js';
+import { FixedLengthArray } from './FixedLengthArray.js';
 import * as hexagon1 from './hexagon1.js'
+import { Matrix4x4Identity, translatingWorld } from './math.js';
 
 export { }
 const l = console.log
@@ -166,22 +168,49 @@ const hexagonPipeline = device.createRenderPipeline({
     }
 });
 
-function Color4(params: ArrayWithGPUBufferInput): ArrayWithGPUBuffer<Float32Array<ArrayBuffer>> {
-    if (params.vals.length != 4) {
-        throw `got color vector with ${params.vals.length} elems, expected 4`
-    }
-    return new ArrayWithGPUBuffer(Float32Array, params)
-}
+const hexagonModelTransformBuffer = new ArrayWithGPUBuffer(Float32Array, {
+    device,
+    numberOfVals: 16,
+    usage: GPUBufferUsage.UNIFORM,
+})
 
-const hexagonFlatColorForHex = Color4({device, vals: [0.1, 0.2, 0.9, 1], usage: GPUBufferUsage.UNIFORM})
-const hexagonFlatColorForZone = Color4({device, vals: [0.6, 0.2, 0.2, 1], usage: GPUBufferUsage.UNIFORM})
+const zoneModelTransformBuffer = new ArrayWithGPUBuffer(Float32Array, {
+    device,
+    numberOfVals: 16,
+    usage: GPUBufferUsage.UNIFORM,
+})
+
+const vertexBindGroupHexagon = device.createBindGroup({
+    label: 'vertexHexagonBindGroup',
+    entries: [
+        {
+            binding: 0,
+            resource: hexagonModelTransformBuffer.buffer,
+        }
+    ],
+    layout: hexagonPipeline.getBindGroupLayout(0)
+})
+
+const vertexBindGroupZone = device.createBindGroup({
+    label: 'vertexZoneBindGroup',
+    entries: [
+        {
+            binding: 0,
+            resource: zoneModelTransformBuffer.buffer,
+        }
+    ],
+    layout: hexagonPipeline.getBindGroupLayout(0)
+})
+
+const hexagonFlatColorForHex = new ArrayWithGPUBuffer(Float32Array, {device, vals: [0.1, 0.2, 0.9, 1], usage: GPUBufferUsage.UNIFORM})
+const hexagonFlatColorForZone = new ArrayWithGPUBuffer(Float32Array, {device, vals: [0.6, 0.2, 0.2, 1], usage: GPUBufferUsage.UNIFORM})
 
 const sampler = device.createSampler({
     addressModeU: 'repeat',
     addressModeV: 'repeat',
 })
 
-const hexagonBindGroupForHex = device.createBindGroup({
+const fragmentHexagonBindGroupForHex = device.createBindGroup({
     label: 'hexagonBindGroup',
     entries: [
         {
@@ -197,9 +226,9 @@ const hexagonBindGroupForHex = device.createBindGroup({
             resource: monkeyTexture,
         },
     ],
-    layout: hexagonPipeline.getBindGroupLayout(0),
+    layout: hexagonPipeline.getBindGroupLayout(1),
 })
-const hexagonBindGroupForZone = device.createBindGroup({
+const fragmentHexagonBindGroupForZone = device.createBindGroup({
     label: 'hexagonBindGroup',
     entries: [
         {
@@ -215,10 +244,26 @@ const hexagonBindGroupForZone = device.createBindGroup({
             resource: monkeyTexture,
         },
     ],
-    layout: hexagonPipeline.getBindGroupLayout(0),
+    layout: hexagonPipeline.getBindGroupLayout(1),
 })
 
 function render() {
+    update()
+    encodeCommands()
+}
+
+const hexagonsPositionVector: FixedLengthArray<number, 3> = [-0.35, 0.25, 0]
+const zonePositionVector: FixedLengthArray<number, 3> = [0.25, -0.25, 0]
+
+function update() {
+    const hexagonTransform = translatingWorld(Matrix4x4Identity(), hexagonsPositionVector)
+    hexagonModelTransformBuffer.update(hexagonTransform)
+
+    const zoneTransform = translatingWorld(Matrix4x4Identity(), zonePositionVector)
+    zoneModelTransformBuffer.update(zoneTransform)
+}
+
+function encodeCommands() {
     const encoder = device.createCommandEncoder();
     
     const drawZone = encoder.beginRenderPass({
@@ -234,14 +279,16 @@ function render() {
     drawZone.setVertexBuffer(0, zoneVertexBuffer.buffer)
     drawZone.setVertexBuffer(1, zoneUvBuffer.buffer)
     drawZone.setIndexBuffer(zoneIndexBuffer.buffer, 'uint16')
-    drawZone.setBindGroup(0, hexagonBindGroupForHex)
+    drawZone.setBindGroup(0, vertexBindGroupHexagon)
+    drawZone.setBindGroup(1, fragmentHexagonBindGroupForHex)
     drawZone.drawIndexed(hexagon1.zoneIndices.length)
 
     drawZone.setPipeline(hexagonPipeline)
     drawZone.setVertexBuffer(0, hexagonVertexBuffer.buffer)
     drawZone.setVertexBuffer(1, hexagonUvBuffer.buffer)
     drawZone.setIndexBuffer(hexagonIndexBuffer.buffer, 'uint16')
-    drawZone.setBindGroup(0, hexagonBindGroupForZone)
+    drawZone.setBindGroup(0, vertexBindGroupZone)
+    drawZone.setBindGroup(1, fragmentHexagonBindGroupForZone)
     drawZone.drawIndexed(hexagon1.hexagonIndices.length)
 
     drawZone.end()

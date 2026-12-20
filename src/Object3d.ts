@@ -7,5 +7,14 @@ interface Mesh3d {
 }
 
 class Object3d {
-    mesh?: Mesh3d
+    mesh: Mesh3d
+    modelTransform: ArrayWithGPUBuffer<Float32Array<ArrayBuffer>>
+
+    constructor(
+        mesh: Mesh3d,
+        modelTransform: ArrayWithGPUBuffer<Float32Array<ArrayBuffer>>
+    ) {
+        this.mesh = mesh
+        this.modelTransform = modelTransform
+    }
 }
