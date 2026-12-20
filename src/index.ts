@@ -1,5 +1,4 @@
-import { ArrayWithGPUBuffer, ArrayWithGPUBufferInput } from './ArrayWithGPUBuffer.js';
-import { FixedLengthArray } from './FixedLengthArray.js';
+import { ArrayWithGPUBuffer } from './ArrayWithGPUBuffer.js';
 import * as hexagon1 from './hexagon1.js'
 import { Matrix4x4Identity, translatingWorld } from './math.js';
 import { MonkeyController } from './MonkeyController.js';

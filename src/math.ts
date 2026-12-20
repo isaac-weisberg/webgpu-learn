@@ -2,6 +2,7 @@ import { FixedLengthArray } from "./FixedLengthArray";
 
 export type Vector3 = FixedLengthArray<number, 3>
 
+// Column-major btw
 export type Matrix4x4 = FixedLengthArray<number, 16>
 export function Matrix4x4Identity(): Matrix4x4 {
     return [
@@ -19,7 +20,7 @@ export function translatingWorld(m: Matrix4x4, v: Vector3): Matrix4x4 {
 }
 
 export function translateWorld(m: Matrix4x4, v: Vector3) {
-    m[3] += v[0]
-    m[4 + 3] += v[1]
-    m[8 + 3] += v[2]
+    m[12 + 0] += v[0]
+    m[12 + 1] += v[1]
+    m[12 + 2] += v[2]
 }
