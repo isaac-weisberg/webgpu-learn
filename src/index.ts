@@ -2,6 +2,7 @@ import { ArrayWithGPUBuffer, ArrayWithGPUBufferInput } from './ArrayWithGPUBuffe
 import { FixedLengthArray } from './FixedLengthArray.js';
 import * as hexagon1 from './hexagon1.js'
 import { Matrix4x4Identity, translatingWorld } from './math.js';
+import { MonkeyController } from './MonkeyController.js';
 
 export { }
 const l = console.log
@@ -247,19 +248,11 @@ const fragmentHexagonBindGroupForZone = device.createBindGroup({
     layout: hexagonPipeline.getBindGroupLayout(1),
 })
 
-function render() {
-    update()
-    encodeCommands()
-}
-
-const hexagonsPositionVector: FixedLengthArray<number, 3> = [-0.35, 0.25, 0]
-const zonePositionVector: FixedLengthArray<number, 3> = [0.25, -0.25, 0]
-
-function update() {
-    const hexagonTransform = translatingWorld(Matrix4x4Identity(), hexagonsPositionVector)
+function update(timestamp: number) {
+    const hexagonTransform = translatingWorld(Matrix4x4Identity(), monkeyController.hexagonsPositionVector)
     hexagonModelTransformBuffer.update(hexagonTransform)
 
-    const zoneTransform = translatingWorld(Matrix4x4Identity(), zonePositionVector)
+    const zoneTransform = translatingWorld(Matrix4x4Identity(), monkeyController.zonePositionVector)
     zoneModelTransformBuffer.update(zoneTransform)
 }
 
@@ -279,16 +272,16 @@ function encodeCommands() {
     drawZone.setVertexBuffer(0, zoneVertexBuffer.buffer)
     drawZone.setVertexBuffer(1, zoneUvBuffer.buffer)
     drawZone.setIndexBuffer(zoneIndexBuffer.buffer, 'uint16')
-    drawZone.setBindGroup(0, vertexBindGroupHexagon)
-    drawZone.setBindGroup(1, fragmentHexagonBindGroupForHex)
+    drawZone.setBindGroup(0, vertexBindGroupZone)
+    drawZone.setBindGroup(1, fragmentHexagonBindGroupForZone)
     drawZone.drawIndexed(hexagon1.zoneIndices.length)
 
     drawZone.setPipeline(hexagonPipeline)
     drawZone.setVertexBuffer(0, hexagonVertexBuffer.buffer)
     drawZone.setVertexBuffer(1, hexagonUvBuffer.buffer)
     drawZone.setIndexBuffer(hexagonIndexBuffer.buffer, 'uint16')
-    drawZone.setBindGroup(0, vertexBindGroupZone)
-    drawZone.setBindGroup(1, fragmentHexagonBindGroupForZone)
+    drawZone.setBindGroup(0, vertexBindGroupHexagon)
+    drawZone.setBindGroup(1, fragmentHexagonBindGroupForHex)
     drawZone.drawIndexed(hexagon1.hexagonIndices.length)
 
     drawZone.end()
@@ -297,4 +290,29 @@ function encodeCommands() {
     device.queue.submit([commandBuffer]);
 }
 
-render()
+
+let needsRender = true
+let waitingForRender = true
+const monkeyController = new MonkeyController()
+function render(timestamp: number) {
+    waitingForRender = false
+    monkeyController.update(timestamp)
+    update(timestamp)
+    encodeCommands()
+    needsRender = monkeyController.wantRender
+    if (needsRender) {
+        waitingForRender = true
+        requestAnimationFrame(render)
+    }
+}
+
+monkeyController.onWantRender = () => {
+    if (!waitingForRender) {
+        waitingForRender = true
+        requestAnimationFrame(render)
+    }
+}
+
+needsRender = true
+waitingForRender = true
+render(document.timeline.currentTime as number)
