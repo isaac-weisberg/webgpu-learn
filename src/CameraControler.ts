@@ -75,6 +75,9 @@ export class CameraControler {
             ]
 
             // I don't understand projection neither
+            // to discover:
+            // why -1?
+            // why inverse Z requires these specific calculations around near/far
             const projection: Matrix4x4 = [
                 // col 1
                 inverseHalfTan / this.aspectRatio, 

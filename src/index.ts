@@ -3,6 +3,7 @@ import { CameraControler } from './CameraControler.js'
 import * as hexagon1 from './hexagon1.js'
 import { Matrix4x4, Matrix4x4Identity, Matrix4x4L, translateWorld, translatingWorld } from './math.js';
 import { MonkeyController } from './MonkeyController.js';
+import { NoclipCameraController } from './NoclipCameraController.js'
 
 export { }
 const l = console.log
@@ -302,6 +303,7 @@ function update(timestamp: number) {
     const zoneTransform = translateWorld(Matrix4x4Identity(), monkeyController.zonePositionVector)
     zoneModelTransformBuffer.update(zoneTransform)
 
+    noclipCameraController.update(timestamp)
     cameraController.rebuildVpMatrixIfNeeded()
     vpArrayBuffer.update(cameraController.vpMatrix)
 }
@@ -359,24 +361,30 @@ let needsRender = true
 let waitingForRender = true
 const monkeyController = new MonkeyController()
 const cameraController = new CameraControler()
+const noclipCameraController = new NoclipCameraController(cameraController)
+
 function render(timestamp: number) {
     waitingForRender = false
     monkeyController.update(timestamp)
     update(timestamp)
     encodeCommands()
     needsRender = monkeyController.willWantToRenderMore
+        || noclipCameraController.wantToRenderMore
     if (needsRender) {
         waitingForRender = true
         requestAnimationFrame(render)
     }
 }
 
-monkeyController.onWantRender = () => {
+const onWantRender = () => {
     if (!waitingForRender) {
         waitingForRender = true
         requestAnimationFrame(render)
     }
 }
+
+monkeyController.onWantRender = onWantRender
+noclipCameraController.onWantsRender = onWantRender
 
 needsRender = true
 waitingForRender = true
