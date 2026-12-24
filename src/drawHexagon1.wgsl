@@ -1,6 +1,7 @@
 struct VertexInput {
     @location(0) position: vec2<f32>,
     @location(1) uv: vec2<f32>,
+    @builtin(instance_index) instance_id: u32,
 };
 
 struct VertexOutput {
@@ -8,13 +9,16 @@ struct VertexOutput {
     @location(0) uv: vec2<f32>,
 };
 
-@group(0) @binding(0) var<uniform> modelTransform: mat4x4<f32>;
+@group(0) @binding(0) var<uniform> globalTransform: mat4x4<f32>;
+@group(0) @binding(1) var<storage, read> instanceTranforms: array<mat4x4<f32>>;
 
 @vertex
 fn vertexMain(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
     var _3dPosition = vec4(in.position, 0, 1);
-    out.position = modelTransform * _3dPosition;
+    var instanceTransform = instanceTranforms[in.instance_id];
+    out.position = instanceTransform * globalTransform * _3dPosition;
+    // out.position = instanceTransform * _3dPosition;
     out.uv = in.uv;
     return out;
 }

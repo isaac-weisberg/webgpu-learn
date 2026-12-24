@@ -1,6 +1,6 @@
 import { ArrayWithGPUBuffer } from './ArrayWithGPUBuffer.js';
 import * as hexagon1 from './hexagon1.js'
-import { Matrix4x4Identity, translatingWorld } from './math.js';
+import { Matrix4x4, Matrix4x4Identity, Matrix4x4L, translateWorld, translatingWorld } from './math.js';
 import { MonkeyController } from './MonkeyController.js';
 
 export { }
@@ -180,13 +180,40 @@ const zoneModelTransformBuffer = new ArrayWithGPUBuffer(Float32Array, {
     usage: GPUBufferUsage.UNIFORM,
 })
 
+const hexagonGridSize = 100
+const hexagonInstancesCount = hexagonGridSize * hexagonGridSize
+const hexagonInstancesArrayBuffer = new ArrayWithGPUBuffer(Float32Array, {
+    device,
+    label: 'hexagonInstanceBuffer',
+    numberOfVals: Matrix4x4L * hexagonInstancesCount,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+})
+
+function populateHexagonInstanceBuffer() {
+    for (let i = 0; i < hexagonInstancesCount; i++) {
+        const column = Math.floor(i % hexagonGridSize)
+        const row = Math.floor(i / hexagonGridSize)
+        const matrix = translateWorld(Matrix4x4Identity(), [ column * 1.75, row * 1.75 , 1 ])
+        for (let el = 0; el < matrix.length; el++) {
+            hexagonInstancesArrayBuffer.array[i * Matrix4x4L + el] = matrix[el]
+        }
+    }
+    hexagonInstancesArrayBuffer.dirty = true
+    hexagonInstancesArrayBuffer.flushIfNeeded()
+}
+populateHexagonInstanceBuffer()
+
 const vertexBindGroupHexagon = device.createBindGroup({
     label: 'vertexHexagonBindGroup',
     entries: [
         {
             binding: 0,
             resource: hexagonModelTransformBuffer.buffer,
-        }
+        },
+        {
+            binding: 1,
+            resource: hexagonInstancesArrayBuffer.buffer,
+        },
     ],
     layout: hexagonPipeline.getBindGroupLayout(0)
 })
@@ -197,7 +224,11 @@ const vertexBindGroupZone = device.createBindGroup({
         {
             binding: 0,
             resource: zoneModelTransformBuffer.buffer,
-        }
+        },
+        {
+            binding: 1,
+            resource: hexagonInstancesArrayBuffer.buffer,
+        },
     ],
     layout: hexagonPipeline.getBindGroupLayout(0)
 })
@@ -248,10 +279,10 @@ const fragmentHexagonBindGroupForZone = device.createBindGroup({
 })
 
 function update(timestamp: number) {
-    const hexagonTransform = translatingWorld(Matrix4x4Identity(), monkeyController.hexagonsPositionVector)
+    const hexagonTransform = translateWorld(Matrix4x4Identity(), monkeyController.hexagonsPositionVector)
     hexagonModelTransformBuffer.update(hexagonTransform)
 
-    const zoneTransform = translatingWorld(Matrix4x4Identity(), monkeyController.zonePositionVector)
+    const zoneTransform = translateWorld(Matrix4x4Identity(), monkeyController.zonePositionVector)
     zoneModelTransformBuffer.update(zoneTransform)
 }
 
@@ -273,7 +304,7 @@ function encodeCommands() {
     drawZone.setIndexBuffer(zoneIndexBuffer.buffer, 'uint16')
     drawZone.setBindGroup(0, vertexBindGroupZone)
     drawZone.setBindGroup(1, fragmentHexagonBindGroupForZone)
-    drawZone.drawIndexed(hexagon1.zoneIndices.length)
+    drawZone.drawIndexed(hexagon1.zoneIndices.length, hexagonInstancesCount)
 
     drawZone.setPipeline(hexagonPipeline)
     drawZone.setVertexBuffer(0, hexagonVertexBuffer.buffer)
@@ -281,7 +312,7 @@ function encodeCommands() {
     drawZone.setIndexBuffer(hexagonIndexBuffer.buffer, 'uint16')
     drawZone.setBindGroup(0, vertexBindGroupHexagon)
     drawZone.setBindGroup(1, fragmentHexagonBindGroupForHex)
-    drawZone.drawIndexed(hexagon1.hexagonIndices.length)
+    drawZone.drawIndexed(hexagon1.hexagonIndices.length, hexagonInstancesCount)
 
     drawZone.end()
 
