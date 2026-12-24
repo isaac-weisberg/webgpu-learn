@@ -24,10 +24,11 @@ context.configure({
 });
 
 const msaaSamples = 4
+const msaaFormat = 'bgra8unorm'
 
 const msaaColorBuf = device.createTexture({ 
     size: [canvas.width, canvas.height], 
-    format: 'bgra8unorm', 
+    format: msaaFormat, 
     sampleCount: msaaSamples, 
     usage: GPUTextureUsage.RENDER_ATTACHMENT 
 });
@@ -286,17 +287,10 @@ function update(timestamp: number) {
     zoneModelTransformBuffer.update(zoneTransform)
 }
 
-function encodeCommands() {
-    const encoder = device.createCommandEncoder();
-    
-    const drawZone = encoder.beginRenderPass({
-        colorAttachments: [{
-            view: msaaColorBuf.createView(),
-            loadOp: "clear",
-            clearValue: { r: 0.3, g: 0.7, b: 0.7, a: 0.5 },
-            storeOp: "store",
-            resolveTarget: context.getCurrentTexture().createView(),
-        }],
+const hexagonRenderBundle = (() => {
+    const drawZone = device.createRenderBundleEncoder({
+        colorFormats: [msaaFormat],
+        sampleCount: msaaSamples,
     })
     drawZone.setPipeline(hexagonPipeline)
     drawZone.setVertexBuffer(0, zoneVertexBuffer.buffer)
@@ -314,7 +308,28 @@ function encodeCommands() {
     drawZone.setBindGroup(1, fragmentHexagonBindGroupForHex)
     drawZone.drawIndexed(hexagon1.hexagonIndices.length, hexagonInstancesCount)
 
-    drawZone.end()
+    const bundle = drawZone.finish({
+        label: 'drawZoneRenderBundle'
+    })
+
+    return bundle
+})()
+
+function encodeCommands() {
+    const encoder = device.createCommandEncoder();
+    
+    const renderPass = encoder.beginRenderPass({
+        colorAttachments: [{
+            view: msaaColorBuf.createView(),
+            loadOp: "clear",
+            clearValue: { r: 0.3, g: 0.7, b: 0.7, a: 0.5 },
+            storeOp: "store",
+            resolveTarget: context.getCurrentTexture().createView(),
+        }],
+    })
+
+    renderPass.executeBundles([hexagonRenderBundle])
+    renderPass.end()
 
     const commandBuffer = encoder.finish();
     device.queue.submit([commandBuffer]);
