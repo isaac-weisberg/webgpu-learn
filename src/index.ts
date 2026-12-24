@@ -1,4 +1,5 @@
 import { ArrayWithGPUBuffer } from './ArrayWithGPUBuffer.js';
+import { CameraControler } from './CameraControler.js'
 import * as hexagon1 from './hexagon1.js'
 import { Matrix4x4, Matrix4x4Identity, Matrix4x4L, translateWorld, translatingWorld } from './math.js';
 import { MonkeyController } from './MonkeyController.js';
@@ -204,6 +205,13 @@ function populateHexagonInstanceBuffer() {
 }
 populateHexagonInstanceBuffer()
 
+const vpArrayBuffer = new ArrayWithGPUBuffer(Float32Array, {
+    device,
+    label: 'vpArrayBuffer',
+    numberOfVals: Matrix4x4L,
+    usage: GPUBufferUsage.UNIFORM,
+})
+
 const vertexBindGroupHexagon = device.createBindGroup({
     label: 'vertexHexagonBindGroup',
     entries: [
@@ -214,6 +222,10 @@ const vertexBindGroupHexagon = device.createBindGroup({
         {
             binding: 1,
             resource: hexagonInstancesArrayBuffer.buffer,
+        },
+        {
+            binding: 2,
+            resource: vpArrayBuffer.buffer,
         },
     ],
     layout: hexagonPipeline.getBindGroupLayout(0)
@@ -229,6 +241,10 @@ const vertexBindGroupZone = device.createBindGroup({
         {
             binding: 1,
             resource: hexagonInstancesArrayBuffer.buffer,
+        },
+        {
+            binding: 2,
+            resource: vpArrayBuffer.buffer,
         },
     ],
     layout: hexagonPipeline.getBindGroupLayout(0)
@@ -285,6 +301,9 @@ function update(timestamp: number) {
 
     const zoneTransform = translateWorld(Matrix4x4Identity(), monkeyController.zonePositionVector)
     zoneModelTransformBuffer.update(zoneTransform)
+
+    cameraController.rebuildVpMatrixIfNeeded()
+    vpArrayBuffer.update(cameraController.vpMatrix)
 }
 
 const hexagonRenderBundle = (() => {
@@ -339,6 +358,7 @@ function encodeCommands() {
 let needsRender = true
 let waitingForRender = true
 const monkeyController = new MonkeyController()
+const cameraController = new CameraControler()
 function render(timestamp: number) {
     waitingForRender = false
     monkeyController.update(timestamp)

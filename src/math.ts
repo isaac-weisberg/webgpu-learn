@@ -1,6 +1,12 @@
-import { FixedLengthArray } from "./FixedLengthArray";
+import { FixedLengthArray } from "./FixedLengthArray.js";
 
 export type Vector3 = FixedLengthArray<number, 3>
+// xyzw
+export type Quaternion = FixedLengthArray<number, 4>
+
+export function QuaternionIdentity(): Quaternion {
+    return [0, 0, 0, 1]
+}
 
 // Column-major btw
 export const Matrix4x4L = 16

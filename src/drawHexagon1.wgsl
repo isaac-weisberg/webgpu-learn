@@ -11,14 +11,14 @@ struct VertexOutput {
 
 @group(0) @binding(0) var<uniform> globalTransform: mat4x4<f32>;
 @group(0) @binding(1) var<storage, read> instanceTranforms: array<mat4x4<f32>>;
+@group(0) @binding(2) var<uniform> vpTransform: mat4x4<f32>;
 
 @vertex
 fn vertexMain(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
     var _3dPosition = vec4(in.position, 0, 1);
     var instanceTransform = instanceTranforms[in.instance_id];
-    out.position = instanceTransform * globalTransform * _3dPosition;
-    // out.position = instanceTransform * _3dPosition;
+    out.position = vpTransform * globalTransform * instanceTransform * _3dPosition;
     out.uv = in.uv;
     return out;
 }
