@@ -69,8 +69,8 @@ export class NoclipCameraController {
     update(timestamp: number) {
         this.interpolateToCurrentMoment(timestamp)
 
-        const yAngleRads = normalizeRads(rads(this.xAngle))
-        const xAngleRads = normalizeRads(rads(this.yAngle))
+        const yAngleRads = normalizeRads(rads(this.yAngle))
+        const xAngleRads = normalizeRads(rads(this.xAngle))
 
         const yQuat = QuaternionFromAxisAngle([0, -1, 0], yAngleRads)
         const xQuat = QuaternionFromAxisAngle([1, 0, 0], xAngleRads)
@@ -135,9 +135,9 @@ export class NoclipCameraController {
 
         // Remembering, xAngle stores rotation around x axis, yAngle - against y
         const yDelta = event.movementX * sens
-        const xDelta = event.movementY * sens
+        const xDelta = -event.movementY * sens
 
-        const newYAngle = this.yAngle - yDelta
+        const newYAngle = this.yAngle + yDelta
         const normalizedYDegrees = normalizeDegrees(newYAngle)
         this.yAngle = normalizedYDegrees
 

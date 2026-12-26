@@ -50,7 +50,7 @@ export class CameraControler {
 
             const [px, py, pz] = this.pos
 
-            const _view: Matrix4x4 = [
+            const view: Matrix4x4 = [
                 // the 3x3 matrix that i mentioned, 
                 rx, 
                 ux, 
@@ -72,28 +72,6 @@ export class CameraControler {
                 -(ux * px + uy * py + uz * pz),
                 -(bx * px + by * py + bz * pz),
                 1,
-            ]
-
-            const view: Matrix4x4 = [
-                1,
-                0,
-                0,
-                0,
-                // col 2
-                0,
-                1,
-                0,
-                0,
-                // col 3
-                0,
-                0,
-                1,
-                0,
-                // col 4
-                -px,
-                -py,
-                -pz,
-                1
             ]
 
             // I don't understand projection neither
