@@ -117,6 +117,22 @@ export function normalizeRads(rads: number): number {
     return newVal >= twoPi || newVal === 0 ? 0 : newVal
 }
 
+export function normalizeDegrees(degrees: number): number {
+    const twoPi = 360
+
+    if (degrees >= 0 && degrees < twoPi) {
+        return degrees
+    }
+
+    const iterationsToSubtract = Math.floor(degrees / twoPi)
+
+    const newVal = degrees - twoPi * iterationsToSubtract
+
+    // Clanker says that code above breaks for extra small values 
+    // and extra large values that will all cause newVal to become twoPi or a bit bigger
+    return newVal >= twoPi || newVal === 0 ? 0 : newVal
+}
+
 export function rads(degrees: number): number {
     return degrees * Math.PI / 180
 }

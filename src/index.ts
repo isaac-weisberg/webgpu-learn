@@ -361,7 +361,7 @@ let needsRender = true
 let waitingForRender = true
 const monkeyController = new MonkeyController()
 const cameraController = new CameraControler()
-const noclipCameraController = new NoclipCameraController(cameraController)
+const noclipCameraController = new NoclipCameraController(canvas, cameraController)
 
 function render(timestamp: number) {
     waitingForRender = false
