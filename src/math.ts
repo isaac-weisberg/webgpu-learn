@@ -71,22 +71,17 @@ export function translateWorld(m: Matrix4x4, v: Vector3): Matrix4x4 {
 }
 
 export function concating(m: Matrix4x4, n: Matrix4x4): Matrix4x4 {
-    const copy = Array.from(m) as unknown as Matrix4x4
-    concat(copy, n)
-    return copy
-}
-
-export function concat(m: Matrix4x4, n: Matrix4x4): Matrix4x4 {
+    const result = Matrix4x4Identity()
     for (let col = 0; col < 4; col++) {
         for (let row = 0; row < 4; row++) {
-            m[col * 4 + row] =
+            result[col * 4 + row] =
                 m[0 * 4 + row] * n[col * 4 + 0] +
                 m[1 * 4 + row] * n[col * 4 + 1] +
                 m[2 * 4 + row] * n[col * 4 + 2] +
                 m[3 * 4 + row] * n[col * 4 + 3]
         }
     }
-    return m
+    return result
 }
 
 export function QuatHamiltonProduct(lhs: Quaternion, rhs: Quaternion): Quaternion {
