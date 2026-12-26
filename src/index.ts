@@ -297,6 +297,8 @@ const fragmentHexagonBindGroupForZone = device.createBindGroup({
 })
 
 function update(timestamp: number) {
+    monkeyController.update(timestamp)
+
     const hexagonTransform = translateWorld(Matrix4x4Identity(), monkeyController.hexagonsPositionVector)
     hexagonModelTransformBuffer.update(hexagonTransform)
 
@@ -365,7 +367,6 @@ const noclipCameraController = new NoclipCameraController(canvas, cameraControll
 
 function render(timestamp: number) {
     waitingForRender = false
-    monkeyController.update(timestamp)
     update(timestamp)
     encodeCommands()
     needsRender = monkeyController.willWantToRenderMore

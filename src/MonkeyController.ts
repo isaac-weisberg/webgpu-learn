@@ -21,7 +21,6 @@ export class MonkeyController {
     lastTimestamp = document.timeline.currentTime as number
     willWantToRenderMore = false
     onWantRender = () => { }
-    dirty = true
     keys: Keys = {
         up: false,
         left: false,
@@ -55,7 +54,7 @@ export class MonkeyController {
         if (this.keys.up) yMult += 1
         if (this.keys.down) yMult -= 1
 
-        const mag = Math.sqrt(Math.pow(xMult, 2) + Math.pow(yMult, 2))
+        const mag = Math.hypot(xMult, yMult)
         let xMultNorm: number
         let yMultNorm: number
         if (mag) {

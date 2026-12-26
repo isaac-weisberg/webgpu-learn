@@ -9,7 +9,7 @@ export function QuaternionIdentity(): Quaternion {
 }
 
 export function arrayEquals<T>(lhs: T[], rhs: T[]): boolean {
-    if (lhs == rhs) {
+    if (lhs === rhs) {
         return true
     }
 
@@ -19,7 +19,7 @@ export function arrayEquals<T>(lhs: T[], rhs: T[]): boolean {
 
     let foundUnequal = false
     for (let i = 0; i < lhs.length; i++) {
-        if (lhs[i] != rhs[i]) {
+        if (!Object.is(lhs[i], rhs[i])) {
             foundUnequal = true
             break
         }

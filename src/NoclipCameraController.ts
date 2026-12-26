@@ -1,5 +1,23 @@
 import { CameraControler } from "./CameraControler.js"
-import { arrayEquals, degrees, normalizeDegrees, normalizeRads, QuaternionFromAxisAngle, QuatHamiltonProduct, rads, Vector3 } from "./math.js"
+import { arrayEquals, degrees, normalizeDegrees, normalizeRads, Quaternion, QuaternionFromAxisAngle, QuatHamiltonProduct, rads, Vector3 } from "./math.js"
+
+interface Keys {
+    up: boolean,
+    left: boolean,
+    down: boolean,
+    right: boolean,
+    forward: boolean,
+    backward: boolean,
+}
+
+const keyMap: {[id:string]: keyof Keys} = {
+    'Space': 'up',
+    'ShiftLeft': 'down',
+    'KeyA': 'left',
+    'KeyD': 'right',
+    'KeyW': 'forward',
+    'KeyS': 'backward'
+}
 
 export class NoclipCameraController {
     readonly canvas: HTMLCanvasElement
@@ -7,11 +25,18 @@ export class NoclipCameraController {
     wantToRenderMore: boolean = false
     onWantsRender: () => void = () => {}
 
-    pos: Vector3 = [0, 0, 0]
+    pos: Vector3 = [0, 0, 23]
     yAngle = 0 // i.e. angle around y axis
     xAngle = 0
     lastTimestamp = document.timeline.currentTime as number
-    pointerLocked = false
+    keys: Keys = {
+        up: false,
+        down: false,
+        left: false,
+        right: false,
+        forward: false,
+        backward: false,
+    }
 
     constructor(canvas: HTMLCanvasElement, cameraController: CameraControler) {
         this.canvas = canvas
@@ -32,11 +57,18 @@ export class NoclipCameraController {
                 document.removeEventListener('mousemove', mouseMoveHandler)
             }
         })
+
+        window.addEventListener('keydown', (event) => {
+            this.handleKeydown(event)
+        })
+        window.addEventListener('keyup', (event) => {
+            this.handleKeyup(event)
+        })
     }
 
     update(timestamp: number) {
-        this.wantToRenderMore = false
-        
+        this.interpolateToCurrentMoment(timestamp)
+
         const yAngleRads = normalizeRads(rads(this.xAngle))
         const xAngleRads = normalizeRads(rads(this.yAngle))
 
@@ -46,10 +78,56 @@ export class NoclipCameraController {
         const quaternion = QuatHamiltonProduct(xQuat, yQuat)
 
         if (!arrayEquals(this.cameraController.orientation, quaternion)) {
-            this.cameraController.orientation = quaternion
+            this.cameraController.orientation = Array.from(quaternion) as unknown as Quaternion
             this.cameraController.dirty = true
-            this.wantToRenderMore = true
         }
+        
+        if (!arrayEquals(this.cameraController.pos, this.pos)) {
+            this.cameraController.pos = Array.from(this.pos) as unknown as Vector3
+            this.cameraController.dirty = true
+        }
+
+        this.wantToRenderMore = (Object.values(this.keys).some(val => val))
+    }
+
+    interpolateToCurrentMoment(timestamp: number) {
+        const deltaTime = timestamp - this.lastTimestamp
+
+        const sens = 0.1
+
+        let xMult = 0
+        let yMult = 0
+        let zMult = 0
+        if (this.keys.left) xMult -= 1
+        if (this.keys.right) xMult += 1
+        if (this.keys.up) yMult += 1
+        if (this.keys.down) yMult -= 1
+        if (this.keys.forward) zMult -= 1
+        if (this.keys.backward) zMult += 1
+
+        const mag = Math.hypot(xMult, yMult, zMult)
+        let xMultNorm: number
+        let yMultNorm: number
+        let zMultNorm: number
+        if (mag) {
+            xMultNorm = xMult / mag
+            yMultNorm = yMult / mag
+            zMultNorm = zMult / mag
+        } else {
+            xMultNorm = 0
+            yMultNorm = 0
+            zMultNorm = 0
+        }
+        
+        const deltaX = sens * deltaTime * xMultNorm
+        const deltaY = sens * deltaTime * yMultNorm
+        const deltaZ = sens * deltaTime * zMultNorm
+
+        this.pos[0] += deltaX
+        this.pos[1] += deltaY
+        this.pos[2] += deltaZ
+
+        this.lastTimestamp = timestamp
     }
 
     handleMouseMove(event: MouseEvent) {
@@ -69,6 +147,27 @@ export class NoclipCameraController {
 
         if (!this.wantToRenderMore) {
             this.wantToRenderMore = true
+            this.onWantsRender()
+        }
+    }
+
+    handleKeydown(event: KeyboardEvent) {
+        if (event.repeat) {
+            return
+        }
+        const key = keyMap[event.code]
+        if (key) {
+            this.interpolateToCurrentMoment(document.timeline.currentTime as number)
+            this.keys[key] = true
+            this.onWantsRender()
+        }
+    }
+
+    handleKeyup(event: KeyboardEvent) {
+        const key = keyMap[event.code]
+        if (key) {
+            this.interpolateToCurrentMoment(document.timeline.currentTime as number)
+            this.keys[key] = false
             this.onWantsRender()
         }
     }

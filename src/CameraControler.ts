@@ -3,8 +3,8 @@ import { concating, Matrix4x4, Matrix4x4Identity, Vector3, Quaternion, Quaternio
 export class CameraControler {
     aspectRatio: number = 1
     orientation: Quaternion = QuaternionIdentity()
-    position: Vector3 = [0, 0, 23]
-    verticalFov = 120
+    pos: Vector3 = [0, 0, 23]
+    verticalFov = 30
     near = 0.05
     far = 1000
     vpMatrix: Matrix4x4 = Matrix4x4Identity()
@@ -48,9 +48,9 @@ export class CameraControler {
             const ux = xy - wz,       uy = 1 - (xx + zz), uz = yz + wx
             const bx = xz + wy,       by = yz - wx,       bz = 1 - (xx + yy)
 
-            const [px, py, pz] = this.position
+            const [px, py, pz] = this.pos
 
-            const view: Matrix4x4 = [
+            const _view: Matrix4x4 = [
                 // the 3x3 matrix that i mentioned, 
                 rx, 
                 ux, 
@@ -74,13 +74,36 @@ export class CameraControler {
                 1,
             ]
 
+            const view: Matrix4x4 = [
+                1,
+                0,
+                0,
+                0,
+                // col 2
+                0,
+                1,
+                0,
+                0,
+                // col 3
+                0,
+                0,
+                1,
+                0,
+                // col 4
+                -px,
+                -py,
+                -pz,
+                1
+            ]
+
             // I don't understand projection neither
             // to discover:
             // why -1?
+            // actually, I know why -1 - because of matrix multiplication - we need to copy the Z value of a vertex to the w value of clip space
             // why inverse Z requires these specific calculations around near/far
             const projection: Matrix4x4 = [
                 // col 1
-                inverseHalfTan / this.aspectRatio, 
+                inverseHalfTan * this.aspectRatio, 
                 0, 
                 0, 
                 0,
