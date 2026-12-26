@@ -75,7 +75,7 @@ export class NoclipCameraController {
         const yQuat = QuaternionFromAxisAngle([0, -1, 0], yAngleRads)
         const xQuat = QuaternionFromAxisAngle([1, 0, 0], xAngleRads)
 
-        const quaternion = QuatHamiltonProduct(xQuat, yQuat)
+        const quaternion = QuatHamiltonProduct(yQuat, xQuat)
 
         if (!arrayEquals(this.cameraController.orientation, quaternion)) {
             this.cameraController.orientation = Array.from(quaternion) as unknown as Quaternion

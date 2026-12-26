@@ -4,7 +4,7 @@ export class CameraControler {
     aspectRatio: number = 1
     orientation: Quaternion = QuaternionIdentity()
     pos: Vector3 = [0, 0, 23]
-    verticalFov = 30
+    verticalFov = 120
     near = 0.05
     far = 1000
     vpMatrix: Matrix4x4 = Matrix4x4Identity()
