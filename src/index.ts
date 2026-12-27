@@ -27,14 +27,22 @@ context.configure({
 });
 
 const msaaSamples = 4
-const msaaFormat = 'bgra8unorm'
+const msaaColorBufferFormat = 'bgra8unorm'
+const msaaDepthStencilFormat = 'depth24plus'
 
 const msaaColorBuf = device.createTexture({ 
     size: [canvas.width, canvas.height], 
-    format: msaaFormat, 
+    format: msaaColorBufferFormat, 
     sampleCount: msaaSamples, 
     usage: GPUTextureUsage.RENDER_ATTACHMENT 
 });
+
+const msaaDepthBuf = device.createTexture({
+    size: [canvas.width, canvas.height],
+    format: msaaDepthStencilFormat,
+    sampleCount: msaaSamples,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+})
 
 const zoneVertexBuffer = new ArrayWithGPUBuffer(Float32Array, {
     device,
@@ -162,6 +170,7 @@ const uvBufferLayout: GPUVertexBufferLayout = {
     }],
 };
 
+
 const hexagonPipeline = device.createRenderPipeline({
     label: "Hexagon pipeline",
     layout: "auto",
@@ -180,6 +189,11 @@ const hexagonPipeline = device.createRenderPipeline({
     multisample: {
         alphaToCoverageEnabled: true,
         count: msaaSamples,
+    },
+    depthStencil: {
+        depthWriteEnabled: true,
+        format: msaaDepthStencilFormat,
+        depthCompare: 'greater',
     }
 });
 
@@ -324,7 +338,8 @@ function update(timestamp: number) {
 
 const hexagonRenderBundle = (() => {
     const drawZone = device.createRenderBundleEncoder({
-        colorFormats: [msaaFormat],
+        colorFormats: [msaaColorBufferFormat],
+        depthStencilFormat: msaaDepthStencilFormat,
         sampleCount: msaaSamples,
     })
     drawZone.setPipeline(hexagonPipeline)
@@ -361,6 +376,12 @@ function encodeCommands() {
             storeOp: "store",
             resolveTarget: context.getCurrentTexture().createView(),
         }],
+        depthStencilAttachment: {
+            view: msaaDepthBuf.createView(),
+            depthLoadOp: 'clear',
+            depthClearValue: 0,
+            depthStoreOp: 'discard',
+        }
     })
 
     renderPass.executeBundles([hexagonRenderBundle])
