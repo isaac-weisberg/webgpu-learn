@@ -1,5 +1,5 @@
 struct VertexInput {
-    @location(0) position: vec2<f32>,
+    @location(0) position: vec3<f32>,
     @location(1) uv: vec2<f32>,
     @builtin(instance_index) instance_id: u32,
 };
@@ -16,7 +16,7 @@ struct VertexOutput {
 @vertex
 fn vertexMain(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
-    var _3dPosition = vec4(in.position, 0, 1);
+    var _3dPosition = vec4(in.position, 1);
     var instanceTransform = instanceTranforms[in.instance_id];
     out.position = vpTransform * globalTransform * instanceTransform * _3dPosition;
     out.uv = in.uv;

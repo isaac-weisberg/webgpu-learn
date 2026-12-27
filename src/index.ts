@@ -64,33 +64,44 @@ const hexagonIndexBuffer = new ArrayWithGPUBuffer(Uint16Array, {
     usage: GPUBufferUsage.INDEX,
 })
 
-function lazyClipSpaceToUv(item: number, index: number): number {
-    // assuming all vertices are in clip space
-    // -1 => -1 + 1 = 0; 0 * 0.5 = 0
-    // -0.5 => -0.5 + 1 = 0.5; 0.5 * 0.5 = 0.25
-    // 0.5 => 0.5 + 1 = 1.5; 1.5 * 0.5 = 0.75
-    // 1 => 1 + 1 = 2; 2 * 0.5 = 1 okay seems legit
-
-    const normalizedValue = (item + 1) * 0.5
-    // Assuming every second value is Y value
-    const isY = index % 2 == 1
-    if (isY) {
-        return 1 - normalizedValue
+function lazyNDCSpaceVerticesToUvs(vertices: number[]): number[] {
+    if (vertices.length % 3 != 0) {
+        throw 'bro your vertices are not all 3 component'
     }
-    return normalizedValue
+
+    const vertexCount = vertices.length / 3
+
+    const res = Array(vertexCount * 2)
+    for (let vertex = 0; vertex < vertexCount; vertex++) {
+        const x = vertices[vertex * 3 + 0]
+        const y = vertices[vertex * 3 + 1]
+
+        // assuming all vertices are in NDC
+        // -1 => -1 + 1 = 0; 0 * 0.5 = 0
+        // -0.5 => -0.5 + 1 = 0.5; 0.5 * 0.5 = 0.25
+        // 0.5 => 0.5 + 1 = 1.5; 1.5 * 0.5 = 0.75
+        // 1 => 1 + 1 = 2; 2 * 0.5 = 1 okay seems legit
+        const normedX = (x + 1) * 0.5
+        const normedY = (y + 1) * 0.5
+        const flippedY = 1 - normedY
+
+        res[vertex * 2 + 0] = normedX
+        res[vertex * 2 + 1] = flippedY
+    }
+    return res
 }
 
 const zoneUvBuffer = new ArrayWithGPUBuffer(Float32Array, {
     device,
     label: 'zoneUvBuffer',
-    vals: hexagon1.zoneVertices.map(lazyClipSpaceToUv),
+    vals: lazyNDCSpaceVerticesToUvs(hexagon1.zoneVertices),
     usage: GPUBufferUsage.VERTEX,
 })
 
 const hexagonUvBuffer = new ArrayWithGPUBuffer(Float32Array, {
     device,
     label: 'hexagonUvBuffer',
-    vals: hexagon1.hexagonVertices.map(lazyClipSpaceToUv),
+    vals: lazyNDCSpaceVerticesToUvs(hexagon1.hexagonVertices),
     usage: GPUBufferUsage.VERTEX,
 })
 
@@ -134,9 +145,9 @@ const hexagonShaderModule = device.createShaderModule({
 });
 
 const vertexBufferLayout: GPUVertexBufferLayout = {
-    arrayStride: hexagonVertexBuffer.array.BYTES_PER_ELEMENT * 2, // assuming zoneVertices have this same stride
+    arrayStride: hexagonVertexBuffer.array.BYTES_PER_ELEMENT * 3, // assuming zoneVertices have this same stride
     attributes: [{
-        format: "float32x2",
+        format: "float32x3",
         offset: 0,
         shaderLocation: 0,
     }],
@@ -197,7 +208,7 @@ function populateHexagonInstanceBuffer() {
     for (let i = 0; i < hexagonInstancesCount; i++) {
         const column = Math.floor(i % hexagonGridSize)
         const row = Math.floor(i / hexagonGridSize)
-        const matrix = translateWorld(Matrix4x4Identity(), [ column * 1.75, row * 1.75 , 1 ])
+        const matrix = translateWorld(Matrix4x4Identity(), [ column * 1.75, row * 1.75 , -i * 0.005 ])
         for (let el = 0; el < matrix.length; el++) {
             hexagonInstancesArrayBuffer.array[i * Matrix4x4L + el] = matrix[el]
         }

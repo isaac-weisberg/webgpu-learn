@@ -1,18 +1,20 @@
+const protrusion = -0.05
+
 // Zone: 8-point shape inside x ∈ [-0.1, 0.8], y ∈ [-0.3, 0.8]
 // Vertex 0 is an interior center point; vertices 1-8 are the outline (CCW).
 // Triangle fan: 8 triangles.
 export const zoneVertices = [
   // center
-   0.35,  0.25,
+   0.35,  0.25, 0,
   // outline
-   0.50, -0.30,  // bottom (y min)
-   0.80, -0.05,  // right  (x max)
-   0.70,  0.50,
-   0.40,  0.80,  // top    (y max)
-   0.00,  0.65,
-  -0.10,  0.30,  // left   (x min)
-   0.00, -0.10,
-   0.20, -0.25,
+   0.50, -0.30, 0,  // bottom (y min)
+   0.80, -0.05, 0,  // right  (x max)
+   0.70,  0.50, 0,
+   0.40,  0.80, 0,  // top    (y max)
+   0.00,  0.65, 0.5,
+  -0.10,  0.30, 0.5,  // left   (x min)
+   0.00, -0.10, 0.5,
+   0.20, -0.25, 0.5,
 ]
 
 export const zoneIndices = [
@@ -42,11 +44,12 @@ const idx: number[] = [];
 
 centers.forEach(([cx, cy], h) => {
   const base = h * 7;
-  verts.push(cx, cy);
+  verts.push(cx, cy, 0);
   for (let k = 0; k < 6; k++) {
     // Vertices at 15° + 60k so that an edge faces the 45° diagonal
     const a = Math.PI / 12 + k * Math.PI / 3;
-    verts.push(cx + SIDE * Math.cos(a), cy + SIDE * Math.sin(a));
+    const z = k == 2 || k == 5 ? protrusion : 0
+    verts.push(cx + SIDE * Math.cos(a), cy + SIDE * Math.sin(a), z);
   }
   for (let k = 0; k < 6; k++) {
     idx.push(base, base + 1 + k, base + 1 + ((k + 1) % 6));
