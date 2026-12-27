@@ -1,3 +1,4 @@
+import { animationTime } from './animationTime.js'
 import { FixedLengthArray } from './FixedLengthArray.js'
 
 interface Keys {
@@ -18,7 +19,7 @@ export class MonkeyController {
     hexagonsPositionVector: FixedLengthArray<number, 3> = [-0.35, 0.25, 0]
     zonePositionVector: FixedLengthArray<number, 3> = [0.25, -0.25, 0]
 
-    lastTimestamp = document.timeline.currentTime as number
+    lastTimestamp = animationTime()
     willWantToRenderMore = false
     onWantRender = () => { }
     keys: Keys = {
@@ -80,7 +81,7 @@ export class MonkeyController {
         }
         const key = keyMap[event.code]
         if (key) {
-            this.interpolateToCurrentMoment(document.timeline.currentTime as number)
+            this.interpolateToCurrentMoment(animationTime())
             this.keys[key] = true
             this.onWantRender()
         }
@@ -89,7 +90,7 @@ export class MonkeyController {
     handleKeyup(event: KeyboardEvent) {
         const key = keyMap[event.code]
         if (key) {
-            this.interpolateToCurrentMoment(document.timeline.currentTime as number)
+            this.interpolateToCurrentMoment(animationTime())
             this.keys[key] = false
             this.onWantRender()
         }

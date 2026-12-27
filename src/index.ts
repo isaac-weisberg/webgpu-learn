@@ -1,3 +1,4 @@
+import { animationTime } from './animationTime.js'
 import { ArrayWithGPUBuffer } from './ArrayWithGPUBuffer.js';
 import { CameraControler } from './CameraControler.js'
 import * as hexagon1 from './hexagon1.js'
@@ -389,4 +390,4 @@ noclipCameraController.onWantsRender = onWantRender
 
 needsRender = true
 waitingForRender = true
-render(document.timeline.currentTime as number)
+render(animationTime())

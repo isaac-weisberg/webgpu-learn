@@ -1,5 +1,6 @@
+import { animationTime } from "./animationTime.js"
 import { CameraControler } from "./CameraControler.js"
-import { arrayEquals, degrees, normalizeDegrees, normalizeRads, Quaternion, QuaternionFromAxisAngle, QuatHamiltonProduct, rads, Vector3 } from "./math.js"
+import { arrayEquals, degrees, normalizeDegrees, normalizeRads, Quaternion, QuaternionApplyToVector, QuaternionFromAxisAngle, QuatHamiltonProduct, rads, Vector3, Vector3Add } from "./math.js"
 
 interface Keys {
     up: boolean,
@@ -28,7 +29,7 @@ export class NoclipCameraController {
     pos: Vector3 = [0, 0, 23]
     yAngle = 0 // i.e. angle around y axis
     xAngle = 0
-    lastTimestamp = document.timeline.currentTime as number
+    lastTimestamp = animationTime()
     keys: Keys = {
         up: false,
         down: false,
@@ -69,13 +70,7 @@ export class NoclipCameraController {
     update(timestamp: number) {
         this.interpolateToCurrentMoment(timestamp)
 
-        const yAngleRads = normalizeRads(rads(this.yAngle))
-        const xAngleRads = normalizeRads(rads(this.xAngle))
-
-        const yQuat = QuaternionFromAxisAngle([0, -1, 0], yAngleRads)
-        const xQuat = QuaternionFromAxisAngle([1, 0, 0], xAngleRads)
-
-        const quaternion = QuatHamiltonProduct(yQuat, xQuat)
+        const quaternion = this.getCurrentQuaternion()
 
         if (!arrayEquals(this.cameraController.orientation, quaternion)) {
             this.cameraController.orientation = Array.from(quaternion) as unknown as Quaternion
@@ -90,8 +85,21 @@ export class NoclipCameraController {
         this.wantToRenderMore = (Object.values(this.keys).some(val => val))
     }
 
+    getCurrentQuaternion(): Quaternion {
+        const yAngleRads = normalizeRads(rads(this.yAngle))
+        const xAngleRads = normalizeRads(rads(this.xAngle))
+
+        const yQuat = QuaternionFromAxisAngle([0, -1, 0], yAngleRads)
+        const xQuat = QuaternionFromAxisAngle([1, 0, 0], xAngleRads)
+
+        const quaternion = QuatHamiltonProduct(yQuat, xQuat)
+
+        return quaternion
+    }
+
     interpolateToCurrentMoment(timestamp: number) {
         const deltaTime = timestamp - this.lastTimestamp
+        this.lastTimestamp = timestamp
 
         const sens = 0.1
 
@@ -118,19 +126,27 @@ export class NoclipCameraController {
             yMultNorm = 0
             zMultNorm = 0
         }
+
+        const inputVector = [xMultNorm, yMultNorm, zMultNorm]
+        if (inputVector.every(member => member === 0)) {
+            return
+        }
+        const vectorToRotate: Vector3 = [xMultNorm, 0, zMultNorm]
         
-        const deltaX = sens * deltaTime * xMultNorm
-        const deltaY = sens * deltaTime * yMultNorm
-        const deltaZ = sens * deltaTime * zMultNorm
+        const quaternion = this.getCurrentQuaternion()
 
-        this.pos[0] += deltaX
-        this.pos[1] += deltaY
-        this.pos[2] += deltaZ
+        const inputRotated = QuaternionApplyToVector(vectorToRotate, quaternion)
 
-        this.lastTimestamp = timestamp
+        inputRotated[1] += yMultNorm
+        
+        const inputRotatedScaled = inputRotated.map(param => sens * deltaTime * param) as Vector3
+
+        Vector3Add(this.pos, inputRotatedScaled)
     }
 
     handleMouseMove(event: MouseEvent) {
+        this.interpolateToCurrentMoment(animationTime())
+
         const sens = 0.1
 
         // Remembering, xAngle stores rotation around x axis, yAngle - against y
@@ -157,7 +173,7 @@ export class NoclipCameraController {
         }
         const key = keyMap[event.code]
         if (key) {
-            this.interpolateToCurrentMoment(document.timeline.currentTime as number)
+            this.interpolateToCurrentMoment(animationTime())
             this.keys[key] = true
             this.onWantsRender()
         }
@@ -166,7 +182,7 @@ export class NoclipCameraController {
     handleKeyup(event: KeyboardEvent) {
         const key = keyMap[event.code]
         if (key) {
-            this.interpolateToCurrentMoment(document.timeline.currentTime as number)
+            this.interpolateToCurrentMoment(animationTime())
             this.keys[key] = false
             this.onWantsRender()
         }

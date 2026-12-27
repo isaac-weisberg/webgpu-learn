@@ -45,6 +45,28 @@ export function QuaternionFromAxisAngle(axis: Vector3, angle: number): Quaternio
     ]
 }
 
+export function QuaternionApplyToVector(v: Vector3, q: Quaternion): Vector3 {
+    const [vx, vy, vz] = v
+    const [qx, qy, qz, qw] = q
+
+    const tx = 2 * (qy * vz - qz * vy)
+    const ty = 2 * (qz * vx - qx * vz)
+    const tz = 2 * (qx * vy - qy * vx)
+
+    return [
+        vx + qw * tx + (qy * tz - qz * ty),
+        vy + qw * ty + (qz * tx - qx * tz),
+        vz + qw * tz + (qx * ty - qy * tx)
+    ]
+}
+
+export function Vector3Add(v1: Vector3, v2: Vector3): Vector3 {
+    v1[0] += v2[0]
+    v1[1] += v2[1]
+    v1[2] += v2[2]
+    return v1
+}
+
 // Column-major btw
 export const Matrix4x4L = 16
 export type Matrix4x4 = FixedLengthArray<number, 16>
@@ -91,7 +113,7 @@ export function QuatHamiltonProduct(lhs: Quaternion, rhs: Quaternion): Quaternio
         w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
         w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
         w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
-        w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2 
+        w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2
     ]
 }
 
