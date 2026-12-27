@@ -68,9 +68,9 @@ export class MVPVisualizer {
                         ]
                 }
 
-                res[vertex * 3 + 0] = transformedVector[0]
-                res[vertex * 3 + 1] = transformedVector[1]
-                res[vertex * 3 + 2] = transformedVector[2]
+                res[vertex * 3 + 0] = resultVertex[0]
+                res[vertex * 3 + 1] = resultVertex[1]
+                res[vertex * 3 + 2] = resultVertex[2]
             }
 
             return res
