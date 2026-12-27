@@ -16,8 +16,8 @@ const keyMap: {[id:string]: keyof Keys} = {
 }
 
 export class MonkeyController {
-    hexagonsPositionVector: FixedLengthArray<number, 3> = [-0.35, 0.25, 0]
-    zonePositionVector: FixedLengthArray<number, 3> = [0.25, -0.25, -30]
+    hexagonsPositionVector: FixedLengthArray<number, 3> = [-0.35, 0.25, -10]
+    zonePositionVector: FixedLengthArray<number, 3> = [0.25, -0.25, -40]
 
     lastTimestamp = animationTime()
     willWantToRenderMore = false

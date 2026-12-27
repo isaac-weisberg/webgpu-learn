@@ -4,6 +4,7 @@ import { CameraControler } from './CameraControler.js'
 import * as hexagon1 from './hexagon1.js'
 import { Matrix4x4, Matrix4x4Identity, Matrix4x4L, translateWorld, translatingWorld } from './math.js';
 import { MonkeyController } from './MonkeyController.js';
+import { MVPVisualizer } from './MVPVisualizer.js'
 import { NoclipCameraController } from './NoclipCameraController.js'
 
 export { }
@@ -190,6 +191,9 @@ const hexagonPipeline = device.createRenderPipeline({
         alphaToCoverageEnabled: true,
         count: msaaSamples,
     },
+    primitive: {
+        cullMode: 'back',
+    },
     depthStencil: {
         depthWriteEnabled: true,
         format: msaaDepthStencilFormat,
@@ -365,6 +369,12 @@ const hexagonRenderBundle = (() => {
     return bundle
 })()
 
+const mvpVisualizer = new MVPVisualizer( {
+    device,
+    vpArrayBuffer: vpArrayBuffer,
+    pipeline: hexagonPipeline,
+})
+
 function encodeCommands() {
     const encoder = device.createCommandEncoder();
     
@@ -385,6 +395,16 @@ function encodeCommands() {
     })
 
     renderPass.executeBundles([hexagonRenderBundle])
+    
+    // MVP visualizer
+    renderPass.setPipeline(hexagonPipeline)
+    renderPass.setVertexBuffer(0, mvpVisualizer.getRelevandVertexBuffer().buffer)
+    renderPass.setVertexBuffer(1, hexagonUvBuffer.buffer)
+    renderPass.setIndexBuffer(hexagonIndexBuffer.buffer, 'uint16')
+    renderPass.setBindGroup(0, mvpVisualizer.bindGroup)
+    renderPass.setBindGroup(1, fragmentHexagonBindGroupForHex)
+    renderPass.drawIndexed(hexagon1.hexagonIndices.length, 1)
+
     renderPass.end()
 
     const commandBuffer = encoder.finish();
@@ -419,6 +439,7 @@ const onWantRender = () => {
 
 monkeyController.onWantRender = onWantRender
 noclipCameraController.onWantsRender = onWantRender
+mvpVisualizer.onWantRedraw = onWantRender
 
 needsRender = true
 waitingForRender = true

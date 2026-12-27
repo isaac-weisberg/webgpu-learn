@@ -8,6 +8,7 @@ export class CameraControler {
     near = 0.05
     far = 1000
     vpMatrix: Matrix4x4 = Matrix4x4Identity()
+    viewMatrix: Matrix4x4 = Matrix4x4Identity()
     dirty = true
 
     constructor() {
@@ -101,6 +102,8 @@ export class CameraControler {
                 this.near * this.far / (this.far - this.near),
                 0
             ]
+
+            this.viewMatrix = view
 
             // column-vectors is just a convention - this means my vectors are columns
             // and on paper matrix math they are supposed to be right most component

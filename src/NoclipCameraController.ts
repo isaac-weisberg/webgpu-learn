@@ -43,10 +43,12 @@ export class NoclipCameraController {
         this.canvas = canvas
         this.cameraController = cameraController
 
-        this.canvas.addEventListener('click', () => {
-            canvas.requestPointerLock({
-                unadjustedMovement: true,
-            })
+        this.canvas.addEventListener('click', async () => {
+            try {
+                await canvas.requestPointerLock({
+                    unadjustedMovement: true,
+                })
+            } catch {}
         })
 
         const mouseMoveHandler = (ev: MouseEvent) => this.handleMouseMove(ev)
