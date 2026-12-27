@@ -121,6 +121,55 @@ export function mat4x4Apply(m: Matrix4x4, v: Vector4): Vector4 {
     ]
 }
 
+export function quatToMatrix(quaternion: Quaternion, translation: Vector3 = [0, 0, 0]): Matrix4x4 {
+    let [x, y, z, w] = quaternion
+
+    // normalize quaternion because it can be not a vector of length 1 for some reason
+    // and having it have length one is -- important or something
+    const len = Math.hypot(x, y, z, w)
+    x /= len; y /= len; z /= len; w /= len
+
+    // This just caches these calculations so we don't dupe code
+    const x2 = x + x, y2 = y + y, z2 = z + z
+    const xx = x * x2, xy = x * y2, xz = x * z2
+    const yy = y * y2, yz = y * z2, zz = z * z2
+    const wx = w * x2, wy = w * y2, wz = w * z2
+
+    // looks like turning a quaternion into a 3x3 matrix ???
+    // because it's normalized, there is no scale accidentally applied
+    // What the fuck is this algorithm though, I have absolutely no fucking clue
+    const rx = 1 - (yy + zz), ry = xy + wz, rz = xz - wy
+    const ux = xy - wz, uy = 1 - (xx + zz), uz = yz + wx
+    const bx = xz + wy, by = yz - wx, bz = 1 - (xx + yy)
+
+    const [px, py, pz] = translation
+
+    const res: Matrix4x4 = [
+        // the 3x3 matrix that i mentioned, 
+        rx,
+        ux,
+        bx,
+        0,
+        // col 2
+        ry,
+        uy,
+        by,
+        0,
+        // col 3
+        rz,
+        uz,
+        bz,
+        0,
+        // col 4
+        // and this is our camera point being inverse translated by the rotated point (??) no fucking clue
+        -(rx * px + ry * py + rz * pz),
+        -(ux * px + uy * py + uz * pz),
+        -(bx * px + by * py + bz * pz),
+        1,
+    ]
+    return res
+}
+
 export function QuatHamiltonProduct(lhs: Quaternion, rhs: Quaternion): Quaternion {
     const [x1, y1, z1, w1] = lhs
     const [x2, y2, z2, w2] = rhs

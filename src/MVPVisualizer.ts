@@ -1,7 +1,7 @@
 import { ArrayWithGPUBuffer } from "./ArrayWithGPUBuffer.js"
 import { CameraControler } from "./CameraControler.js"
 import { hexagonVertices } from "./hexagon1.js"
-import { concating, mat4x4Apply, Matrix4x4, Matrix4x4Identity, translateWorld, Vector3, Vector4 } from "./math.js"
+import { concating, mat4x4Apply, Matrix4x4, Matrix4x4Identity, QuaternionFromAxisAngle, quatToMatrix, translateWorld, Vector3, Vector4 } from "./math.js"
 
 const modes = ['model', 'view', 'clipZ', 'clipW', 'ndc'] as const
 
@@ -25,7 +25,7 @@ export class MVPVisualizer {
         }
         const vertexCount = hexagonVertices.length / 3
 
-        const modelTransform = translateWorld(Matrix4x4Identity(), [0, 0, 20])
+        const modelTransform = translateWorld(concating(quatToMatrix(QuaternionFromAxisAngle([0, 1, 0], Math.PI / 6)), Matrix4x4Identity()), [0, 0, 20])
         this.mvpVisualizerCam.pos = [0, 0, 23]
         this.mvpVisualizerCam.dirty = true
         this.mvpVisualizerCam.rebuildVpMatrixIfNeeded()

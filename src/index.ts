@@ -1,9 +1,9 @@
 import { animationTime } from './animationTime.js'
-import { ArrayWithGPUBuffer } from './ArrayWithGPUBuffer.js';
+import { ArrayWithGPUBuffer } from './ArrayWithGPUBuffer.js'
 import { CameraControler } from './CameraControler.js'
 import * as hexagon1 from './hexagon1.js'
-import { Matrix4x4, Matrix4x4Identity, Matrix4x4L, translateWorld, translatingWorld } from './math.js';
-import { MonkeyController } from './MonkeyController.js';
+import { Matrix4x4Identity, Matrix4x4L, translateWorld } from './math.js'
+import { MonkeyController } from './MonkeyController.js'
 import { MVPVisualizer } from './MVPVisualizer.js'
 import { NoclipCameraController } from './NoclipCameraController.js'
 
@@ -12,31 +12,31 @@ const l = console.log
 
 const canvas = document.getElementById('canvas') as HTMLCanvasElement
 
-const adapter = await navigator.gpu.requestAdapter();
+const adapter = await navigator.gpu.requestAdapter()
 
-const device = await adapter!.requestDevice();
+const device = await adapter!.requestDevice()
 
-const context = canvas!.getContext("webgpu")!;
-const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+const context = canvas!.getContext("webgpu")!
+const canvasFormat = navigator.gpu.getPreferredCanvasFormat()
 device.addEventListener('uncapturederror', event => {
-    l(event.error.message);
-});
+    l(event.error.message)
+})
 
 context.configure({
     device: device,
     format: canvasFormat,
-});
+})
 
 const msaaSamples = 4
 const msaaColorBufferFormat = 'bgra8unorm'
 const msaaDepthStencilFormat = 'depth24plus'
 
-const msaaColorBuf = device.createTexture({ 
-    size: [canvas.width, canvas.height], 
-    format: msaaColorBufferFormat, 
-    sampleCount: msaaSamples, 
-    usage: GPUTextureUsage.RENDER_ATTACHMENT 
-});
+const msaaColorBuf = device.createTexture({
+    size: [canvas.width, canvas.height],
+    format: msaaColorBufferFormat,
+    sampleCount: msaaSamples,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT
+})
 
 const msaaDepthBuf = device.createTexture({
     size: [canvas.width, canvas.height],
@@ -132,15 +132,15 @@ const monkeyTexture = device.createTexture({
         width: monkeyBitmap.width,
         height: monkeyBitmap.height,
     },
-    usage: GPUTextureUsage.COPY_DST 
+    usage: GPUTextureUsage.COPY_DST
         | GPUTextureUsage.RENDER_ATTACHMENT
-        | GPUTextureUsage.TEXTURE_BINDING 
+        | GPUTextureUsage.TEXTURE_BINDING
 })
 
 device.queue.copyExternalImageToTexture(
-    {source: monkeyBitmap}, 
-    {texture: monkeyTexture}, 
-    {width: monkeyBitmap.width, height: monkeyBitmap.height}
+    { source: monkeyBitmap },
+    { texture: monkeyTexture },
+    { width: monkeyBitmap.width, height: monkeyBitmap.height }
 )
 
 async function getShaderText(url: URL) {
@@ -151,7 +151,7 @@ async function getShaderText(url: URL) {
 const hexagonShaderModule = device.createShaderModule({
     label: 'Zone shader',
     code: await getShaderText(new URL('/drawHexagon1.wgsl', import.meta.url)),
-});
+})
 
 const vertexBufferLayout: GPUVertexBufferLayout = {
     arrayStride: hexagonVertexBuffer.array.BYTES_PER_ELEMENT * 3, // assuming zoneVertices have this same stride
@@ -160,7 +160,7 @@ const vertexBufferLayout: GPUVertexBufferLayout = {
         offset: 0,
         shaderLocation: 0,
     }],
-};
+}
 
 const uvBufferLayout: GPUVertexBufferLayout = {
     arrayStride: hexagonUvBuffer.array.BYTES_PER_ELEMENT * 2, // assuming zoneUvs have this same stride
@@ -169,7 +169,7 @@ const uvBufferLayout: GPUVertexBufferLayout = {
         offset: 0,
         shaderLocation: 1,
     }],
-};
+}
 
 
 const hexagonPipeline = device.createRenderPipeline({
@@ -199,7 +199,7 @@ const hexagonPipeline = device.createRenderPipeline({
         format: msaaDepthStencilFormat,
         depthCompare: 'greater',
     }
-});
+})
 
 const hexagonModelTransformBuffer = new ArrayWithGPUBuffer(Float32Array, {
     device,
@@ -226,7 +226,7 @@ function populateHexagonInstanceBuffer() {
     for (let i = 0; i < hexagonInstancesCount; i++) {
         const column = Math.floor(i % hexagonGridSize)
         const row = Math.floor(i / hexagonGridSize)
-        const matrix = translateWorld(Matrix4x4Identity(), [ column * 1.75, row * 1.75 , -i * 0.005 ])
+        const matrix = translateWorld(Matrix4x4Identity(), [column * 1.75, row * 1.75, -i * 0.005])
         for (let el = 0; el < matrix.length; el++) {
             hexagonInstancesArrayBuffer.array[i * Matrix4x4L + el] = matrix[el]
         }
@@ -281,8 +281,8 @@ const vertexBindGroupZone = device.createBindGroup({
     layout: hexagonPipeline.getBindGroupLayout(0)
 })
 
-const hexagonFlatColorForHex = new ArrayWithGPUBuffer(Float32Array, {device, vals: [0.1, 0.2, 0.9, 1], usage: GPUBufferUsage.UNIFORM})
-const hexagonFlatColorForZone = new ArrayWithGPUBuffer(Float32Array, {device, vals: [0.6, 0.2, 0.2, 1], usage: GPUBufferUsage.UNIFORM})
+const hexagonFlatColorForHex = new ArrayWithGPUBuffer(Float32Array, { device, vals: [0.1, 0.2, 0.9, 1], usage: GPUBufferUsage.UNIFORM })
+const hexagonFlatColorForZone = new ArrayWithGPUBuffer(Float32Array, { device, vals: [0.6, 0.2, 0.2, 1], usage: GPUBufferUsage.UNIFORM })
 
 const sampler = device.createSampler({
     addressModeU: 'repeat',
@@ -369,15 +369,15 @@ const hexagonRenderBundle = (() => {
     return bundle
 })()
 
-const mvpVisualizer = new MVPVisualizer( {
+const mvpVisualizer = new MVPVisualizer({
     device,
     vpArrayBuffer: vpArrayBuffer,
     pipeline: hexagonPipeline,
 })
 
 function encodeCommands() {
-    const encoder = device.createCommandEncoder();
-    
+    const encoder = device.createCommandEncoder()
+
     const renderPass = encoder.beginRenderPass({
         colorAttachments: [{
             view: msaaColorBuf.createView(),
@@ -395,7 +395,7 @@ function encodeCommands() {
     })
 
     renderPass.executeBundles([hexagonRenderBundle])
-    
+
     // MVP visualizer
     renderPass.setPipeline(hexagonPipeline)
     renderPass.setVertexBuffer(0, mvpVisualizer.getRelevandVertexBuffer().buffer)
@@ -407,8 +407,8 @@ function encodeCommands() {
 
     renderPass.end()
 
-    const commandBuffer = encoder.finish();
-    device.queue.submit([commandBuffer]);
+    const commandBuffer = encoder.finish()
+    device.queue.submit([commandBuffer])
 }
 
 

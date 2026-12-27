@@ -1,4 +1,4 @@
-import { concating, Matrix4x4, Matrix4x4Identity, Vector3, Quaternion, QuaternionIdentity } from "./math.js"
+import { concating, Matrix4x4, Matrix4x4Identity, Vector3, Quaternion, QuaternionIdentity, quatToMatrix } from "./math.js"
 
 export class CameraControler {
     aspectRatio: number = 1
@@ -22,58 +22,13 @@ export class CameraControler {
             const vertFovRad = this.verticalFov * Math.PI / 180
 
             const halfTan = Math.tan(vertFovRad * 0.5)
-            
+
             if (halfTan == 0) {
                 throw 'fuck you inverse half tan is 0'
             }
             const inverseHalfTan = halfTan ? 1 / halfTan : 1
 
-            // the view matrix assembly is clanker copy-pasta, I don't understand quaternion math alas
-            let [x, y, z, w] = this.orientation;
-
-            // normalize quaternion because it can be not a vector of length 1 for some reason
-            // and having it have length one is -- important or something
-            const len = Math.hypot(x, y, z, w)
-            x /= len; y /= len; z /= len; w /= len
-
-            // This just caches these calculations so we don't dupe code
-            const x2 = x + x, y2 = y + y, z2 = z + z
-            const xx = x * x2, xy = x * y2, xz = x * z2
-            const yy = y * y2, yz = y * z2, zz = z * z2
-            const wx = w * x2, wy = w * y2, wz = w * z2
-
-            // looks like turning a quaternion into a 3x3 matrix ???
-            // because it's normalized, there is no scale accidentally applied
-            // What the fuck is this algorithm though, I have absolutely no fucking clue
-            const rx = 1 - (yy + zz), ry = xy + wz,       rz = xz - wy
-            const ux = xy - wz,       uy = 1 - (xx + zz), uz = yz + wx
-            const bx = xz + wy,       by = yz - wx,       bz = 1 - (xx + yy)
-
-            const [px, py, pz] = this.pos
-
-            const view: Matrix4x4 = [
-                // the 3x3 matrix that i mentioned, 
-                rx, 
-                ux, 
-                bx, 
-                0,
-                // col 2
-                ry, 
-                uy, 
-                by, 
-                0,
-                // col 3
-                rz, 
-                uz, 
-                bz, 
-                0,
-                // col 4
-                // and this is our camera point being inverse translated by the rotated point (??) no fucking clue
-                -(rx * px + ry * py + rz * pz),
-                -(ux * px + uy * py + uz * pz),
-                -(bx * px + by * py + bz * pz),
-                1,
-            ]
+            const view = quatToMatrix(this.orientation, this.pos)
 
             // I don't understand projection neither
             // to discover:
@@ -82,9 +37,9 @@ export class CameraControler {
             // why inverse Z requires these specific calculations around near/far
             const projection: Matrix4x4 = [
                 // col 1
-                inverseHalfTan * this.aspectRatio, 
-                0, 
-                0, 
+                inverseHalfTan * this.aspectRatio,
+                0,
+                0,
                 0,
                 // col 2
                 0,
