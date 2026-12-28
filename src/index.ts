@@ -373,6 +373,7 @@ const mvpVisualizer = new MVPVisualizer({
     device,
     vpArrayBuffer: vpArrayBuffer,
     pipeline: hexagonPipeline,
+    fragmentBindGroup: fragmentHexagonBindGroupForHex,
 })
 
 function encodeCommands() {
@@ -397,13 +398,7 @@ function encodeCommands() {
     renderPass.executeBundles([hexagonRenderBundle])
 
     // MVP visualizer
-    renderPass.setPipeline(hexagonPipeline)
-    renderPass.setVertexBuffer(0, mvpVisualizer.getRelevandVertexBuffer().buffer)
-    renderPass.setVertexBuffer(1, hexagonUvBuffer.buffer)
-    renderPass.setIndexBuffer(hexagonIndexBuffer.buffer, 'uint16')
-    renderPass.setBindGroup(0, mvpVisualizer.bindGroup)
-    renderPass.setBindGroup(1, fragmentHexagonBindGroupForHex)
-    renderPass.drawIndexed(hexagon1.hexagonIndices.length, 1)
+    mvpVisualizer.encodeDraw(renderPass)
 
     renderPass.end()
 
