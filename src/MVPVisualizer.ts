@@ -298,10 +298,12 @@ export class MVPVisualizer {
                     return this.verticesWithW.view
                 case 'clipW':
                     return this.verticesWithW.clip
-                case 'clipW':
+                case 'clipZ':
                     return this.verticesWithW.clip
-                default:
-                    throw 'sigh why does typescript still not have proper pattern matching, cool compiler bug that i need this default despite everything being exhausted'
+                // default:
+                //     throw 'sigh why does typescript still not have proper pattern matching, cool compiler bug that i need this default despite everything being exhausted'
+                //     throw `okay literally how?? mode=${this.mode} modeString=${modes[this.mode]}`
+                // ah it turns out it was actually highlighting a real problem in my code
             }
         })()
 
