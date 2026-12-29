@@ -8,11 +8,11 @@ const modes = ['asset', 'model', 'view', 'clipZ', 'clipW', 'ndc'] as const
 type KeepMode = 'xyz' | 'xyw'
 
 interface MVPVisualizerParams {
-    device: GPUDevice, 
-    vpArrayBuffer: ArrayWithGPUBuffer<Float32Array>, 
-    pipeline: GPURenderPipeline, 
-    fragmentBindGroup: GPUBindGroup, 
-    highlightedVertexRenderer: MVPHighlightedVertexRenderer
+    device: GPUDevice,
+    vpArrayBuffer: ArrayWithGPUBuffer<Float32Array>,
+    highlightedVertexRenderer: MVPHighlightedVertexRenderer,
+    colorAttachmentFormat: GPUTextureFormat
+    depthStencilFormat: GPUTextureFormat
 }
 
 function cubeVerticesMatricedWithW(m: Matrix4x4): number[] {
@@ -40,6 +40,7 @@ function cubeVerticesMatricedWithW(m: Matrix4x4): number[] {
 }
 
 export class MVPVisualizer {
+    didSetup = false
     mode = 0
     mvpVisualizerCam = new CameraControler()
     params: MVPVisualizerParams
@@ -64,8 +65,13 @@ export class MVPVisualizer {
         ndc: number[]
     }
 
+    initialized?: {
+        pipeline: GPURenderPipeline
+        vertexBindGroup: GPUBindGroup
+        fragmentBindGroup: GPUBindGroup
+    }
+
     trackedVertex = 2
-    bindGroup0: GPUBindGroup
     onWantRedraw: () => void = () => { }
 
     constructor(params: MVPVisualizerParams) {
@@ -175,38 +181,6 @@ export class MVPVisualizer {
             ndc: verticesBufferFromHomogenous(this.verticesWithW.ndc, 'xyz')
         }
 
-        const instancesArrayBuffer = new ArrayWithGPUBuffer(Float32Array, {
-            device,
-            label: 'mvpVisInstanceBuffer',
-            vals: Matrix4x4Identity(),
-            usage: GPUBufferUsage.STORAGE,
-        })
-        const modelArrayBuffer = new ArrayWithGPUBuffer(Float32Array, {
-            device,
-            label: 'mvpVisModelBuffer',
-            vals: Matrix4x4Identity(),
-            usage: GPUBufferUsage.UNIFORM,
-        })
-
-        this.bindGroup0 = device.createBindGroup({
-            label: 'mvpVisualizerBindGroup',
-            entries: [
-                {
-                    binding: 0,
-                    resource: modelArrayBuffer.buffer,
-                },
-                {
-                    binding: 1,
-                    resource: instancesArrayBuffer.buffer,
-                },
-                {
-                    binding: 2,
-                    resource: params.vpArrayBuffer.buffer,
-                },
-            ],
-            layout: params.pipeline.getBindGroupLayout(0)
-        })
-
         window.addEventListener('keydown', (ev: KeyboardEvent) => {
             if (ev.repeat) {
                 return
@@ -227,13 +201,173 @@ export class MVPVisualizer {
         this.updateInfoBox()
     }
 
+    async setup() {
+        if (this.didSetup) return
+        this.didSetup = true
+        const device = this.params.device
+
+        const cubeTextureAtlasBlob = await fetch(new URL('/res/master_frame_400x600.jpg', import.meta.url)).then(res => res.blob())
+        const cubeTextureImageBitmap = await createImageBitmap(cubeTextureAtlasBlob, {
+            colorSpaceConversion: 'none',
+        })
+        const targetw = 200
+        const targeth = 200
+        const cubeTexture = device.createTexture({
+            format: 'bgra8unorm',
+            size: {
+                width: targetw,
+                height: targeth,
+                depthOrArrayLayers: 6,
+            },
+            usage: GPUTextureUsage.COPY_DST
+                | GPUTextureUsage.RENDER_ATTACHMENT
+                | GPUTextureUsage.TEXTURE_BINDING,
+        })
+
+        for (let face = 0; face < 6; face++) {
+            const faceSourceOrigin = [face % 2 * targetw, face % 3 * targeth]
+            const targetDepth = face
+
+            this.params.device.queue.copyExternalImageToTexture(
+                {
+                    source: cubeTextureImageBitmap,
+                    origin: faceSourceOrigin,
+                    flipY: true,
+                },
+                {
+                    texture: cubeTexture,
+                    origin: [0, 0, targetDepth],
+                },
+                { width: targetw, height: targeth, depthOrArrayLayers: 1 }
+            )
+        }
+
+        const sampler = device.createSampler({
+            addressModeU: 'repeat',
+            addressModeV: 'repeat',
+        })
+
+
+        const shaderText = await fetch(new URL('/mvpCubeShader.wgsl', import.meta.url)).then(res => res.text())
+        const shaderModule = device.createShaderModule({
+            label: 'MvpCubeShader',
+            code: shaderText,
+        })
+
+        const pipeline = device.createRenderPipeline({
+            layout: 'auto',
+            label: 'mvpCubeRenderPipeline',
+            vertex: {
+                module: shaderModule,
+                entryPoint: "vertexMain",
+                buffers: [
+                    {
+                        arrayStride: this.verticesBuffers.asset.array.BYTES_PER_ELEMENT * 3,
+                        attributes: [
+                            {
+                                format: 'float32x3',
+                                offset: 0,
+                                shaderLocation: 0
+                            }
+                        ]
+                    }, 
+                    {
+                        arrayStride: this.uvBuffer.array.BYTES_PER_ELEMENT * 2,
+                        attributes: [
+                            {
+                                format: 'float32x2',
+                                offset: 0,
+                                shaderLocation: 1
+                            }
+                        ]
+                    }
+                ]
+            },
+            fragment: {
+                module: shaderModule,
+                entryPoint: "fragmentMain",
+                targets: [{
+                    format: this.params.colorAttachmentFormat
+                }]
+            },
+            multisample: {
+                alphaToCoverageEnabled: true,
+                count: 4,
+            },
+            primitive: {
+                cullMode: 'back',
+            },
+            depthStencil: {
+                depthWriteEnabled: true,
+                format: this.params.depthStencilFormat,
+                depthCompare: 'greater',
+            }
+        })
+
+        const fragmentBindGroup = device.createBindGroup({
+            label: 'mvp cube fragment',
+            entries: [
+                {
+                    binding: 0,
+                    resource: sampler,
+                },
+                {
+                    binding: 1,
+                    resource: cubeTexture
+                }
+            ],
+            layout: pipeline.getBindGroupLayout(1),
+        })
+
+        const instancesArrayBuffer = new ArrayWithGPUBuffer(Float32Array, {
+            device,
+            label: 'mvpVisInstanceBuffer',
+            vals: Matrix4x4Identity(),
+            usage: GPUBufferUsage.STORAGE,
+        })
+        const modelArrayBuffer = new ArrayWithGPUBuffer(Float32Array, {
+            device,
+            label: 'mvpVisModelBuffer',
+            vals: Matrix4x4Identity(),
+            usage: GPUBufferUsage.UNIFORM,
+        })
+
+        const vertexBindGroup = device.createBindGroup({
+            label: 'mvpVisualizerBindGroup',
+            entries: [
+                {
+                    binding: 0,
+                    resource: modelArrayBuffer.buffer,
+                },
+                {
+                    binding: 1,
+                    resource: instancesArrayBuffer.buffer,
+                },
+                {
+                    binding: 2,
+                    resource: this.params.vpArrayBuffer.buffer,
+                },
+            ],
+            layout: pipeline.getBindGroupLayout(0)
+        })
+
+        this.initialized = {
+            pipeline,
+            vertexBindGroup,
+            fragmentBindGroup,
+        }
+    }
+
     encodeDraw(renderPass: GPURenderPassEncoder) {
-        renderPass.setPipeline(this.params.pipeline)
+        const initialized = this.initialized
+        if (!initialized) return
+
+        renderPass.setPipeline(initialized.pipeline)
         renderPass.setVertexBuffer(0, this.getRelevantVertexBuffer().buffer)
         renderPass.setVertexBuffer(1, this.uvBuffer.buffer)
         renderPass.setIndexBuffer(this.indexBuffer.buffer, 'uint16')
-        renderPass.setBindGroup(0, this.bindGroup0)
-        renderPass.setBindGroup(1, this.params.fragmentBindGroup)
+        renderPass.setBindGroup(0, initialized.vertexBindGroup)
+        renderPass.setBindGroup(1, initialized.fragmentBindGroup)
         renderPass.drawIndexed(this.indexBuffer.array.length, 1)
     }
 

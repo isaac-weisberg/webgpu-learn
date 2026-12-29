@@ -394,10 +394,12 @@ await highlightedVertexRenderer.setup()
 const mvpVisualizer = new MVPVisualizer({
     device,
     vpArrayBuffer: vpArrayBuffer,
-    pipeline: hexagonPipeline,
-    fragmentBindGroup: fragmentHexagonBindGroupForHex,
     highlightedVertexRenderer: highlightedVertexRenderer,
+    colorAttachmentFormat: canvasFormat,
+    depthStencilFormat: msaaDepthStencilFormat
 })
+
+await mvpVisualizer.setup()
 
 function encodeCommands() {
     const encoder = device.createCommandEncoder()
