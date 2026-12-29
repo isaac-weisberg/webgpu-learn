@@ -5,19 +5,54 @@ import { concating, mat4x4Apply, Matrix4x4, Matrix4x4Identity, QuaternionFromAxi
 
 const modes = ['asset', 'model', 'view', 'clipZ', 'clipW', 'ndc'] as const
 
+function cubeVerticesMatricedWithW(m: Matrix4x4): number[] {
+    if (cubeData.vertices.length % 3 !== 0) {
+        throw 'awoooga'
+    }
+    const vertexCount = cubeData.vertices.length / 3
+    let res: number[] = Array(vertexCount * 4)
+    for (let vertex = 0; vertex < vertexCount; vertex++) {
+        const clipVector: Vector4 = [
+            cubeData.vertices[3 * vertex + 0],
+            cubeData.vertices[3 * vertex + 1],
+            cubeData.vertices[3 * vertex + 2],
+            1
+        ]
+
+        const transformedVector = mat4x4Apply(m, clipVector)
+
+        res[4 * vertex + 0] = transformedVector[0]
+        res[4 * vertex + 1] = transformedVector[1]
+        res[4 * vertex + 2] = transformedVector[2]
+        res[4 * vertex + 3] = transformedVector[3]
+    }
+    return res
+}
+
 export class MVPVisualizer {
     mode = 0
     mvpVisualizerCam = new CameraControler()
     pipeline: GPURenderPipeline
-    assetVerticesBuffer: ArrayWithGPUBuffer<Float32Array>
-    modelVerticesBuffer: ArrayWithGPUBuffer<Float32Array>
-    viewVerticesBuffer: ArrayWithGPUBuffer<Float32Array>
-    clipZVerticesBuffer: ArrayWithGPUBuffer<Float32Array>
-    clipWVerticesBuffer: ArrayWithGPUBuffer<Float32Array>
-    ndcVerticesBuffer: ArrayWithGPUBuffer<Float32Array>
     indexBuffer: ArrayWithGPUBuffer<Uint16Array>
     uvBuffer: ArrayWithGPUBuffer<Float32Array>
     infobox = document.getElementById('infobox') as HTMLDivElement
+
+    verticesBuffers: {
+        asset: ArrayWithGPUBuffer<Float32Array>
+        model: ArrayWithGPUBuffer<Float32Array>
+        view: ArrayWithGPUBuffer<Float32Array>
+        clipW: ArrayWithGPUBuffer<Float32Array>
+        clipZ: ArrayWithGPUBuffer<Float32Array>
+        ndc: ArrayWithGPUBuffer<Float32Array>
+    }
+
+    verticesWithW: {
+        asset: number[]
+        model: number[]
+        view: number[]
+        clip: number[]
+        ndc: number[]
+    }
 
     bindGroup0: GPUBindGroup
     fragmentBindGroup: GPUBindGroup
@@ -60,53 +95,30 @@ export class MVPVisualizer {
             usage: GPUBufferUsage.VERTEX,
         })
 
-        function verticedMatriced(m: Matrix4x4): Vector4[] {
-            const res: Vector4[] = Array(vertexCount)
-            for (let vertex = 0; vertex < vertexCount; vertex++) {
-                const clipVector: Vector4 = [
-                    cubeData.vertices[3 * vertex + 0],
-                    cubeData.vertices[3 * vertex + 1],
-                    cubeData.vertices[3 * vertex + 2],
-                    1
-                ]
-
-                const transformedVector = mat4x4Apply(m, clipVector)
-
-                res[vertex] = transformedVector
+        function verticesArrayFromHomogenous(vertices: number[], keep: 'xyz' | 'xyw'): number[] {
+            if (vertices.length % 4 !== 0) {
+                throw 'fuck'
             }
-            return res
-        }
+            const vertexCount = vertices.length / 4
+            const res: number[] = Array(vertexCount * 3)
 
-        function hexagonsMatriced(m: Matrix4x4, keep: 'xyz' | 'xyw' | 'ndc'): number[] {
-            const res: number[] = Array(cubeData.vertices.length)
-
-            const matriced = verticedMatriced(m)
-
-            for (let vertex = 0; vertex < matriced.length; vertex++) {
+            for (let vertex = 0; vertex < vertexCount; vertex++) {
                 let resultVertex: Vector3
-                const transformedVector = matriced[vertex]
                 switch (keep) {
                     case 'xyz':
                         resultVertex = [
-                            transformedVector[0],
-                            transformedVector[1],
-                            transformedVector[2],
+                            vertices[4 * vertex + 0],
+                            vertices[4 * vertex + 1],
+                            vertices[4 * vertex + 2],
                         ]
                         break
                     case 'xyw':
                         resultVertex = [
-                            transformedVector[0],
-                            transformedVector[1],
-                            transformedVector[3],
+                            vertices[4 * vertex + 0],
+                            vertices[4 * vertex + 1],
+                            vertices[4 * vertex + 3],
                         ]
                         break
-                    case 'ndc':
-                        const w = transformedVector[3]
-                        resultVertex = [
-                            transformedVector[0] / w,
-                            transformedVector[1] / w,
-                            transformedVector[2] / w,
-                        ]
                 }
 
                 res[vertex * 3 + 0] = resultVertex[0]
@@ -117,8 +129,8 @@ export class MVPVisualizer {
             return res
         }
 
-        function hexagonsBufferMatriced(m: Matrix4x4, keep: 'xyz' | 'xyw' | 'ndc'): ArrayWithGPUBuffer<Float32Array> {
-            const newVertices = hexagonsMatriced(m, keep)
+        function verticesBufferFromHomogenous(vertices: number[], keep: 'xyz' | 'xyw'): ArrayWithGPUBuffer<Float32Array> {
+            const newVertices = verticesArrayFromHomogenous(vertices, keep)
 
             return new ArrayWithGPUBuffer(Float32Array, {
                 device,
@@ -127,14 +139,33 @@ export class MVPVisualizer {
             })
         }
 
-        const clipVertices = verticedMatriced(concating(this.mvpVisualizerCam.vpMatrix, modelTransform))
-
-        this.assetVerticesBuffer = hexagonsBufferMatriced(Matrix4x4Identity(), 'xyz')
-        this.modelVerticesBuffer = hexagonsBufferMatriced(modelTransform, 'xyz')
-        this.viewVerticesBuffer = hexagonsBufferMatriced(concating(this.mvpVisualizerCam.viewMatrix, modelTransform), 'xyz')
-        this.clipZVerticesBuffer = hexagonsBufferMatriced(concating(this.mvpVisualizerCam.vpMatrix, modelTransform), 'xyz')
-        this.clipWVerticesBuffer = hexagonsBufferMatriced(concating(this.mvpVisualizerCam.vpMatrix, modelTransform), 'xyw')
-        this.ndcVerticesBuffer = hexagonsBufferMatriced(concating(this.mvpVisualizerCam.vpMatrix, modelTransform), 'ndc')
+        this.verticesWithW = {
+            asset: cubeVerticesMatricedWithW(Matrix4x4Identity()),
+            model: cubeVerticesMatricedWithW(modelTransform),
+            view: cubeVerticesMatricedWithW(concating(this.mvpVisualizerCam.viewMatrix, modelTransform)),
+            clip: cubeVerticesMatricedWithW(concating(this.mvpVisualizerCam.vpMatrix, modelTransform)),
+            ndc: []
+        }
+        this.verticesWithW.ndc = (() => {
+            const vertices = this.verticesWithW.clip
+            const vertexCount = vertices.length / 4
+            const res = Array(vertexCount * 4)
+            for (let i = 0; i < vertexCount; i++) {
+                res[i * 4 + 0] = res[i * 4 + 0] / res[i * 4 + 3]
+                res[i * 4 + 1] = res[i * 4 + 1] / res[i * 4 + 3]
+                res[i * 4 + 2] = res[i * 4 + 2] / res[i * 4 + 3]
+                res[i * 4 + 3] = res[i * 4 + 3] / res[i * 4 + 3]
+            }
+            return res
+        })()
+        this.verticesBuffers = {
+            asset: verticesBufferFromHomogenous(this.verticesWithW.asset, 'xyz'),
+            model: verticesBufferFromHomogenous(this.verticesWithW.model, 'xyz'),
+            view: verticesBufferFromHomogenous(this.verticesWithW.view, 'xyz'),
+            clipZ: verticesBufferFromHomogenous(this.verticesWithW.clip, 'xyz'),
+            clipW: verticesBufferFromHomogenous(this.verticesWithW.clip, 'xyw'),
+            ndc: verticesBufferFromHomogenous(this.verticesWithW.ndc, 'xyz')
+        }
 
         const instancesArrayBuffer = new ArrayWithGPUBuffer(Float32Array, {
             device,
@@ -205,17 +236,50 @@ export class MVPVisualizer {
                 topFaceVertexIndices.push(v)
             }
         }
-        let additionalInfo: string = (() => {
+        function toStringV4(v: Vector4): string {
+            return `(${v[0].toFixed(4)}, ${v[1].toFixed(4)}, ${v[2].toFixed(4)}, ${v[3].toFixed(4)})`
+        }
+        function extractFromHomogenousBuffer(array: number[], i: number): Vector4 {
+            if (array.length % 4 !== 0) {
+                throw 'shit'
+            }
+            return [
+                array[4 * i + 0],
+                array[4 * i + 1],
+                array[4 * i + 2],
+                array[4 * i + 3],
+            ]
+        }
+        const trackedVertexString: string = (() => {
+            switch (mode) {
+                case 'ndc':
+                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.ndc, trackedVertex))
+                case 'asset':
+                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.asset, trackedVertex))
+                case 'model':
+                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.model, trackedVertex))
+                case 'view':
+                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.view, trackedVertex))
+                case 'clipW':
+                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.clip, trackedVertex))
+                case 'clipW':
+                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.clip, trackedVertex))
+                default:
+                    return 'sigh why does typescript still not have proper pattern matching, cool compiler bug that i need this default despite everything being exhausted'
+            }
+        })()
+
+        const additionalInfo: string = (() => {
             switch (mode) {
                 case 'ndc':
                     let numbersSeen = new Set<number>()
 
-                    for (let i = 0; i < this.ndcVerticesBuffer.array.length / 3; i++) {
-                        const z = this.ndcVerticesBuffer.array[i * 3 + 2]
+                    for (let i = 0; i < this.verticesBuffers.ndc.array.length / 3; i++) {
+                        const z = this.verticesBuffers.ndc.array[i * 3 + 2]
 
                         numbersSeen.add(z)
                     }
-                    const numbersSeenArray = [...numbersSeen] 
+                    const numbersSeenArray = [...numbersSeen]
                     const avg = numbersSeenArray.reduce((res, val) => res + val, 0) / numbersSeenArray.length
                     return `NDC variety of z vals (avg: ${avg.toFixed(4)}): ${numbersSeenArray.map(val => val.toFixed(4)).join(', ')}`
                 default:
@@ -224,7 +288,7 @@ export class MVPVisualizer {
         })()
 
         this.infobox.innerText = `Mode: ${mode};
-        Tracking vertex: ${2}
+        Tracking vertex: ${2} ${trackedVertexString}
         ${additionalInfo}
         `
     }
@@ -233,17 +297,17 @@ export class MVPVisualizer {
         const mode = modes[this.mode]
         switch (mode) {
             case 'asset':
-                return this.assetVerticesBuffer
+                return this.verticesBuffers.asset
             case 'model':
-                return this.modelVerticesBuffer
+                return this.verticesBuffers.model
             case 'view':
-                return this.viewVerticesBuffer
+                return this.verticesBuffers.view
             case 'clipZ':
-                return this.clipZVerticesBuffer
+                return this.verticesBuffers.clipZ
             case 'clipW':
-                return this.clipWVerticesBuffer
+                return this.verticesBuffers.clipW
             case 'ndc':
-                return this.ndcVerticesBuffer
+                return this.verticesBuffers.ndc
         }
     }
 }
