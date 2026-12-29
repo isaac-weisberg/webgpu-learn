@@ -1,5 +1,6 @@
 import { ArrayWithGPUBuffer } from "./ArrayWithGPUBuffer.js"
 import { CameraControler } from "./CameraControler.js"
+import { Vector3 } from "./math.js"
 
 interface MVPHighlightedVertexRendererParams {
     cameraController: CameraControler
@@ -92,6 +93,17 @@ export class MVPHighlightedVertexRenderer {
             pointsInstances,
             vertexBindGroup,
         }
+    }
+
+    updateHighlightedVertex(pos: Vector3) {
+        const initialized = this.initialized
+        if (!initialized) return
+
+        initialized.pointsInstances.array[0] = pos[0]
+        initialized.pointsInstances.array[1] = pos[1]
+        initialized.pointsInstances.array[2] = pos[2]
+        initialized.pointsInstances.dirty = true
+        initialized.pointsInstances.flushIfNeeded()
     }
 
     encodeDraw(pass: GPURenderPassEncoder) {

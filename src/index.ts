@@ -370,11 +370,33 @@ const hexagonRenderBundle = (() => {
     return bundle
 })()
 
+
+const monkeyController = new MonkeyController()
+const cameraController = new CameraControler()
+const noclipCameraController = new NoclipCameraController(canvas, cameraController)
+const resolutionBuffer = new ArrayWithGPUBuffer(Float32Array, {
+    device,
+    vals: [canvas.width, canvas.height],
+    usage: GPUBufferUsage.UNIFORM,
+})
+
+const highlightedVertexRenderer = new MVPHighlightedVertexRenderer({
+    device,
+    vpArrayBuffer,
+    depthStencilFormat: msaaDepthStencilFormat,
+    colorAttachementFormat: canvasFormat,
+    cameraController: cameraController,
+    resolutionBuffer,
+})
+
+await highlightedVertexRenderer.setup()
+
 const mvpVisualizer = new MVPVisualizer({
     device,
     vpArrayBuffer: vpArrayBuffer,
     pipeline: hexagonPipeline,
     fragmentBindGroup: fragmentHexagonBindGroupForHex,
+    highlightedVertexRenderer: highlightedVertexRenderer,
 })
 
 function encodeCommands() {
@@ -409,26 +431,6 @@ function encodeCommands() {
     device.queue.submit([commandBuffer])
 }
 
-
-const monkeyController = new MonkeyController()
-const cameraController = new CameraControler()
-const noclipCameraController = new NoclipCameraController(canvas, cameraController)
-const resolutionBuffer = new ArrayWithGPUBuffer(Float32Array, {
-    device,
-    vals: [canvas.width, canvas.height],
-    usage: GPUBufferUsage.UNIFORM,
-})
-
-const highlightedVertexRenderer = new MVPHighlightedVertexRenderer({
-    device,
-    vpArrayBuffer,
-    depthStencilFormat: msaaDepthStencilFormat,
-    colorAttachementFormat: canvasFormat,
-    cameraController: cameraController,
-    resolutionBuffer,
-})
-
-await highlightedVertexRenderer.setup()
 
 let needsRender = true
 let waitingForRender = true

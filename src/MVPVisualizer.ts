@@ -2,8 +2,18 @@ import { ArrayWithGPUBuffer } from "./ArrayWithGPUBuffer.js"
 import { CameraControler } from "./CameraControler.js"
 import * as cubeData from './cubeData.js'
 import { concating, mat4x4Apply, Matrix4x4, Matrix4x4Identity, QuaternionFromAxisAngle, QuatHamiltonProduct, quatToMatrix, translateWorld, Vector3, Vector4 } from "./math.js"
+import { MVPHighlightedVertexRenderer } from "./MVPHighlightedVertexRenderer.js"
 
 const modes = ['asset', 'model', 'view', 'clipZ', 'clipW', 'ndc'] as const
+type KeepMode = 'xyz' | 'xyw'
+
+interface MVPVisualizerParams {
+    device: GPUDevice, 
+    vpArrayBuffer: ArrayWithGPUBuffer<Float32Array>, 
+    pipeline: GPURenderPipeline, 
+    fragmentBindGroup: GPUBindGroup, 
+    highlightedVertexRenderer: MVPHighlightedVertexRenderer
+}
 
 function cubeVerticesMatricedWithW(m: Matrix4x4): number[] {
     if (cubeData.vertices.length % 3 !== 0) {
@@ -32,7 +42,7 @@ function cubeVerticesMatricedWithW(m: Matrix4x4): number[] {
 export class MVPVisualizer {
     mode = 0
     mvpVisualizerCam = new CameraControler()
-    pipeline: GPURenderPipeline
+    params: MVPVisualizerParams
     indexBuffer: ArrayWithGPUBuffer<Uint16Array>
     uvBuffer: ArrayWithGPUBuffer<Float32Array>
     infobox = document.getElementById('infobox') as HTMLDivElement
@@ -54,19 +64,17 @@ export class MVPVisualizer {
         ndc: number[]
     }
 
+    trackedVertex = 2
     bindGroup0: GPUBindGroup
-    fragmentBindGroup: GPUBindGroup
     onWantRedraw: () => void = () => { }
 
-    constructor(params: { device: GPUDevice, vpArrayBuffer: ArrayWithGPUBuffer<Float32Array>, pipeline: GPURenderPipeline, fragmentBindGroup: GPUBindGroup }) {
+    constructor(params: MVPVisualizerParams) {
+        this.params = params
         const device = params.device
-        this.pipeline = params.pipeline
-        this.fragmentBindGroup = params.fragmentBindGroup
 
         if (cubeData.vertices.length % 3 !== 0) {
             throw 'fuck you mvpviz cubeData.vertices.length % 3 !== 0'
         }
-        const vertexCount = cubeData.vertices.length / 3
 
         const modelTransform: Matrix4x4 = (() => {
             const rotX = QuaternionFromAxisAngle([1, 0, 0], Math.PI / 6)
@@ -95,7 +103,7 @@ export class MVPVisualizer {
             usage: GPUBufferUsage.VERTEX,
         })
 
-        function verticesArrayFromHomogenous(vertices: number[], keep: 'xyz' | 'xyw'): number[] {
+        function verticesArrayFromHomogenous(vertices: number[], keep: KeepMode): number[] {
             if (vertices.length % 4 !== 0) {
                 throw 'fuck'
             }
@@ -129,7 +137,7 @@ export class MVPVisualizer {
             return res
         }
 
-        function verticesBufferFromHomogenous(vertices: number[], keep: 'xyz' | 'xyw'): ArrayWithGPUBuffer<Float32Array> {
+        function verticesBufferFromHomogenous(vertices: number[], keep: KeepMode): ArrayWithGPUBuffer<Float32Array> {
             const newVertices = verticesArrayFromHomogenous(vertices, keep)
 
             return new ArrayWithGPUBuffer(Float32Array, {
@@ -210,25 +218,26 @@ export class MVPVisualizer {
                     this.mode += 1
                 }
                 console.log('new mode', modes[this.mode])
+                this.updateHighlightedVertex()
                 this.onWantRedraw()
                 this.updateInfoBox()
             }
         })
+        this.updateHighlightedVertex()
         this.updateInfoBox()
     }
 
     encodeDraw(renderPass: GPURenderPassEncoder) {
-        renderPass.setPipeline(this.pipeline)
+        renderPass.setPipeline(this.params.pipeline)
         renderPass.setVertexBuffer(0, this.getRelevantVertexBuffer().buffer)
         renderPass.setVertexBuffer(1, this.uvBuffer.buffer)
         renderPass.setIndexBuffer(this.indexBuffer.buffer, 'uint16')
         renderPass.setBindGroup(0, this.bindGroup0)
-        renderPass.setBindGroup(1, this.fragmentBindGroup)
+        renderPass.setBindGroup(1, this.params.fragmentBindGroup)
         renderPass.drawIndexed(this.indexBuffer.array.length, 1)
     }
 
     updateInfoBox() {
-        const trackedVertex = 2
         const mode = modes[this.mode]
         const topFaceVertexIndices: number[] = []
         for (let v = 0; v < cubeData.vertices.length / 3; v++) {
@@ -239,35 +248,7 @@ export class MVPVisualizer {
         function toStringV4(v: Vector4): string {
             return `(${v[0].toFixed(4)}, ${v[1].toFixed(4)}, ${v[2].toFixed(4)}, ${v[3].toFixed(4)})`
         }
-        function extractFromHomogenousBuffer(array: number[], i: number): Vector4 {
-            if (array.length % 4 !== 0) {
-                throw 'shit'
-            }
-            return [
-                array[4 * i + 0],
-                array[4 * i + 1],
-                array[4 * i + 2],
-                array[4 * i + 3],
-            ]
-        }
-        const trackedVertexString: string = (() => {
-            switch (mode) {
-                case 'ndc':
-                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.ndc, trackedVertex))
-                case 'asset':
-                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.asset, trackedVertex))
-                case 'model':
-                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.model, trackedVertex))
-                case 'view':
-                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.view, trackedVertex))
-                case 'clipW':
-                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.clip, trackedVertex))
-                case 'clipW':
-                    return toStringV4(extractFromHomogenousBuffer(this.verticesWithW.clip, trackedVertex))
-                default:
-                    return 'sigh why does typescript still not have proper pattern matching, cool compiler bug that i need this default despite everything being exhausted'
-            }
-        })()
+        const trackedVertexString: string = toStringV4(this.currentTrackedVertexFromHomogenousBuffer())
 
         const additionalInfo: string = (() => {
             switch (mode) {
@@ -291,6 +272,52 @@ export class MVPVisualizer {
         Tracking vertex: ${2} ${trackedVertexString}
         ${additionalInfo}
         `
+    }
+
+    updateHighlightedVertex() {
+        const currentTrackedVertex = this.currentTrackedVertexFromHomogenousBuffer()
+        let vertexToHighlight: Vector3
+        if (modes[this.mode] == 'clipW') {
+            vertexToHighlight = [currentTrackedVertex[0], currentTrackedVertex[1], currentTrackedVertex[3]]
+        } else {
+            vertexToHighlight = [currentTrackedVertex[0], currentTrackedVertex[1], currentTrackedVertex[2]]
+        }
+        this.params.highlightedVertexRenderer.updateHighlightedVertex(vertexToHighlight)
+    }
+
+    currentTrackedVertexFromHomogenousBuffer(): Vector4 {
+        const homogenousBuffer = (() => {
+            switch (modes[this.mode]) {
+                case 'ndc':
+                    return this.verticesWithW.ndc
+                case 'asset':
+                    return this.verticesWithW.asset
+                case 'model':
+                    return this.verticesWithW.model
+                case 'view':
+                    return this.verticesWithW.view
+                case 'clipW':
+                    return this.verticesWithW.clip
+                case 'clipW':
+                    return this.verticesWithW.clip
+                default:
+                    throw 'sigh why does typescript still not have proper pattern matching, cool compiler bug that i need this default despite everything being exhausted'
+            }
+        })()
+
+        return this.extractFromHomogenousBuffer(homogenousBuffer, this.trackedVertex)
+    }
+
+    extractFromHomogenousBuffer(array: number[], i: number): Vector4 {
+        if (array.length % 4 !== 0) {
+            throw 'shit'
+        }
+        return [
+            array[4 * i + 0],
+            array[4 * i + 1],
+            array[4 * i + 2],
+            array[4 * i + 3],
+        ]
     }
 
     getRelevantVertexBuffer(): ArrayWithGPUBuffer<Float32Array> {
