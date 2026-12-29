@@ -5,7 +5,7 @@ import { arrayEquals, degrees, normalizeDegrees, normalizeRads, Quaternion, Quat
 interface Keys {
     up: boolean,
     left: boolean,
-    down: boolean,
+    slow: boolean,
     right: boolean,
     forward: boolean,
     backward: boolean,
@@ -13,7 +13,7 @@ interface Keys {
 
 const keyMap: {[id:string]: keyof Keys} = {
     'Space': 'up',
-    'ShiftLeft': 'down',
+    'ShiftLeft': 'slow',
     'KeyA': 'left',
     'KeyD': 'right',
     'KeyW': 'forward',
@@ -32,7 +32,7 @@ export class NoclipCameraController {
     lastTimestamp = animationTime()
     keys: Keys = {
         up: false,
-        down: false,
+        slow: false,
         left: false,
         right: false,
         forward: false,
@@ -103,7 +103,10 @@ export class NoclipCameraController {
         const deltaTime = timestamp - this.lastTimestamp
         this.lastTimestamp = timestamp
 
-        const sens = 0.1
+        let sens = 0.1
+        if (this.keys.slow) {
+            sens = 0.001
+        }
 
         let xMult = 0
         let yMult = 0
@@ -111,7 +114,7 @@ export class NoclipCameraController {
         if (this.keys.left) xMult -= 1
         if (this.keys.right) xMult += 1
         if (this.keys.up) yMult += 1
-        if (this.keys.down) yMult -= 1
+        // if (this.keys.down) yMult -= 1 // alas, now shift is 'slow'
         if (this.keys.forward) zMult -= 1
         if (this.keys.backward) zMult += 1
 

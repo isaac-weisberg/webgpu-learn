@@ -4,6 +4,7 @@ import { CameraControler } from './CameraControler.js'
 import * as hexagon1 from './hexagon1.js'
 import { Matrix4x4Identity, Matrix4x4L, translateWorld } from './math.js'
 import { MonkeyController } from './MonkeyController.js'
+import { MVPHighlightedVertexRenderer } from './MVPHighlightedVertexRenderer.js'
 import { MVPVisualizer } from './MVPVisualizer.js'
 import { NoclipCameraController } from './NoclipCameraController.js'
 
@@ -399,6 +400,8 @@ function encodeCommands() {
 
     // MVP visualizer
     mvpVisualizer.encodeDraw(renderPass)
+    highlightedVertexRenderer.encodeDraw(renderPass)
+
 
     renderPass.end()
 
@@ -407,12 +410,28 @@ function encodeCommands() {
 }
 
 
-let needsRender = true
-let waitingForRender = true
 const monkeyController = new MonkeyController()
 const cameraController = new CameraControler()
 const noclipCameraController = new NoclipCameraController(canvas, cameraController)
+const resolutionBuffer = new ArrayWithGPUBuffer(Float32Array, {
+    device,
+    vals: [canvas.width, canvas.height],
+    usage: GPUBufferUsage.UNIFORM,
+})
 
+const highlightedVertexRenderer = new MVPHighlightedVertexRenderer({
+    device,
+    vpArrayBuffer,
+    depthStencilFormat: msaaDepthStencilFormat,
+    colorAttachementFormat: canvasFormat,
+    cameraController: cameraController,
+    resolutionBuffer,
+})
+
+await highlightedVertexRenderer.setup()
+
+let needsRender = true
+let waitingForRender = true
 function render(timestamp: number) {
     waitingForRender = false
     update(timestamp)
