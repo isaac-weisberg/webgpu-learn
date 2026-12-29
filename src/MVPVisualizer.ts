@@ -159,10 +159,10 @@ export class MVPVisualizer {
             const vertexCount = vertices.length / 4
             const res = Array(vertexCount * 4)
             for (let i = 0; i < vertexCount; i++) {
-                res[i * 4 + 0] = res[i * 4 + 0] / res[i * 4 + 3]
-                res[i * 4 + 1] = res[i * 4 + 1] / res[i * 4 + 3]
-                res[i * 4 + 2] = res[i * 4 + 2] / res[i * 4 + 3]
-                res[i * 4 + 3] = res[i * 4 + 3] / res[i * 4 + 3]
+                res[i * 4 + 0] = vertices[i * 4 + 0] / vertices[i * 4 + 3]
+                res[i * 4 + 1] = vertices[i * 4 + 1] / vertices[i * 4 + 3]
+                res[i * 4 + 2] = vertices[i * 4 + 2] / vertices[i * 4 + 3]
+                res[i * 4 + 3] = vertices[i * 4 + 3] / vertices[i * 4 + 3]
             }
             return res
         })()
