@@ -9,6 +9,7 @@ export class CameraControler {
     far = 1000
     vpMatrix: Matrix4x4 = Matrix4x4Identity()
     viewMatrix: Matrix4x4 = Matrix4x4Identity()
+    projectionMatrix: Matrix4x4 = Matrix4x4Identity()
     dirty = true
 
     constructor() {
@@ -58,6 +59,7 @@ export class CameraControler {
                 0
             ]
 
+            this.projectionMatrix = projection
             this.viewMatrix = view
 
             // column-vectors is just a convention - this means my vectors are columns

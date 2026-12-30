@@ -5,6 +5,7 @@ import { concating, mat4x4Apply, Matrix4x4, Matrix4x4Identity, QuaternionFromAxi
 import { MVPHighlightedVertexRenderer } from "./MVPHighlightedVertexRenderer.js"
 
 const modes = ['asset', 'model', 'view', 'clipZ', 'clipW', 'ndc'] as const
+type Mode = (typeof modes)[number]
 type KeepMode = 'xyz' | 'xyw'
 
 interface MVPVisualizerParams {
@@ -270,7 +271,7 @@ export class MVPVisualizer {
                                 shaderLocation: 0
                             }
                         ]
-                    }, 
+                    },
                     {
                         arrayStride: this.uvBuffer.array.BYTES_PER_ELEMENT * 2,
                         attributes: [
@@ -397,15 +398,47 @@ export class MVPVisualizer {
                     const numbersSeenArray = [...numbersSeen]
                     const avg = numbersSeenArray.reduce((res, val) => res + val, 0) / numbersSeenArray.length
                     return `NDC variety of z vals (avg: ${avg.toFixed(4)}): ${numbersSeenArray.map(val => val.toFixed(4)).join(', ')}`
+                case 'clipW':
+                case 'clipZ':
+                    const fformatter = new Intl.NumberFormat(undefined, {
+                        maximumFractionDigits: 4,
+                    })
+                    function f(n: number): string {
+                        return fformatter.format(n)
+                    }
+
+                    const vv = this.vertexFromHomogenousBuffer('view', this.trackedVertex)
+                    const cP = this.vertexFromHomogenousBuffer('clipW', this.trackedVertex)
+                    const pm = this.mvpVisualizerCam.projectionMatrix
+                    return `\
+viewVertex = ${toStringV4(vv)}
+clipVertex = ${toStringV4(cP)}
+proj m22 (near / (far - near)) = \
+(${this.mvpVisualizerCam.near} / (${this.mvpVisualizerCam.far} - ${this.mvpVisualizerCam.near})) = \
+${this.mvpVisualizerCam.projectionMatrix[2 * 4 + 2]}
+proj m32 (near * far / (far - near)) = \
+(${this.mvpVisualizerCam.near} * ${this.mvpVisualizerCam.far} / (${this.mvpVisualizerCam.far} - ${this.mvpVisualizerCam.near})) = \
+${this.mvpVisualizerCam.projectionMatrix[3 * 4 + 2]}
+clipVertex.z = pm02 * vvx + pm12 * vvy + pm22 * vvz + pm32 * vvw
+    = ${f(pm[4 * 0 + 2])} * ${f(vv[0])} + ${f(pm[4 * 1 + 2])} * ${f(vv[1])} + ${f(pm[4 * 2 + 2])} * ${f(vv[2])} + ${f(pm[4 * 3 + 2])} * ${f(vv[3])}
+    = ${f(cP[2])}
+clipVertex.w = pm03 * vvx + pm13 * vvy + pm23 * vvz + pm33 * vvw
+    = ${f(pm[4 * 0 + 3])} * ${f(vv[0])} + ${f(pm[4 * 1 + 3])} * ${f(vv[1])} + ${f(pm[4 * 2 + 3])} * ${f(vv[2])} + ${f(pm[4 * 3 + 3])} * ${f(vv[3])}
+    = ${f(cP[3])}
+
+viewMatrix = ${this.mvpVisualizerCam.viewMatrix.map(f).j()}
+projectionMatrix = ${pm.map(f).j()}
+fullVpMatrix = ${this.mvpVisualizerCam.vpMatrix.map(f).j()}
+`
                 default:
                     return ''
             }
         })()
 
         this.infobox.innerText = `Mode: ${mode};
-        Tracking vertex: ${2} ${trackedVertexString}
-        ${additionalInfo}
-        `
+Tracking vertex: ${2} ${trackedVertexString}
+${additionalInfo}
+`
     }
 
     updateHighlightedVertex() {
@@ -420,8 +453,12 @@ export class MVPVisualizer {
     }
 
     currentTrackedVertexFromHomogenousBuffer(): Vector4 {
+        return this.vertexFromHomogenousBuffer(modes[this.mode], this.trackedVertex)
+    }
+
+    vertexFromHomogenousBuffer(mode: Mode, index: number): Vector4 {
         const homogenousBuffer = (() => {
-            switch (modes[this.mode]) {
+            switch (mode) {
                 case 'ndc':
                     return this.verticesWithW.ndc
                 case 'asset':
@@ -440,7 +477,6 @@ export class MVPVisualizer {
                 // ah it turns out it was actually highlighting a real problem in my code
             }
         })()
-
         return this.extractFromHomogenousBuffer(homogenousBuffer, this.trackedVertex)
     }
 
@@ -472,5 +508,17 @@ export class MVPVisualizer {
             case 'ndc':
                 return this.verticesBuffers.ndc
         }
+    }
+}
+
+declare global {
+    interface Array<T> {
+        j(): string
+    }
+}
+
+if (!Array.prototype.j) {
+    Array.prototype.j = function <T>(this: T[]): string {
+        return this.join(', ')
     }
 }
