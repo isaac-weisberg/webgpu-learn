@@ -22,7 +22,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     var instanceTransform = instanceTranforms[in.instance_id];
     out.position = vpTransform * globalTransform * instanceTransform * _3dPosition;
     out.uv = in.uv;
-    out.layer = in.vertexIndex / 6;
+    out.layer = in.vertexIndex / 4;
     return out;
 }
 
