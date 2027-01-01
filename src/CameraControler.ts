@@ -40,9 +40,9 @@ export class CameraControler {
             // why inverse Z requires these specific calculations around near/far
             /* okay, now I know why Z or inverse Z requires these specific calculations
             - if we were to linear range mapping, NDCz = (viewZ - n) / (f - n)
-            - this could mean that we can make our m22 = (viewZ - n) / (f - n), m32 = 1
+            - this could mean that we can make our m22 = (viewZ - n) / (f - n), m32 = 0
             - m22 will be multiplied by viewZ, clip space z will be divided by -viewZ - so they cancel out!
-            - !! however, you can immediately see the problem - in this setup the view matrix itself references viewZ of the vertex we are applying it to!
+            - !! however, you can immediately see the problem - in this setup the projection matrix itself references viewZ of the vertex we are applying it to!
                 This mean the vp matrix is not universal!
             - so instead we try to do better by using both m22 and m32 in a linear equation
             - NDCz = (m22 * viewZ + m32) / -viewZ
