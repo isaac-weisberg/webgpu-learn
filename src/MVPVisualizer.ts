@@ -246,6 +246,9 @@ export class MVPVisualizer {
         const sampler = device.createSampler({
             addressModeU: 'repeat',
             addressModeV: 'repeat',
+            magFilter: "linear",
+            minFilter: "linear",
+            mipmapFilter: "linear",
         })
 
 
