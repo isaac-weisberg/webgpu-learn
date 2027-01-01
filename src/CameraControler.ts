@@ -1,4 +1,4 @@
-import { concating, Matrix4x4, Matrix4x4Identity, Vector3, Quaternion, QuaternionIdentity, quatToMatrix } from "./math.js"
+import { concating, type Matrix4x4, Matrix4x4Identity, type Vector3, type Quaternion, QuaternionIdentity, quatToMatrix } from "./math.js"
 
 export class CameraControler {
     aspectRatio: number = 1

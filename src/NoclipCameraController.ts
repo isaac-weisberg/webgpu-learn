@@ -1,6 +1,6 @@
 import { animationTime } from "./animationTime.js"
 import { CameraControler } from "./CameraControler.js"
-import { arrayEquals, degrees, normalizeDegrees, normalizeRads, Quaternion, QuaternionApplyToVector, QuaternionFromAxisAngle, QuatHamiltonProduct, rads, Vector3, Vector3Add } from "./math.js"
+import { arrayEquals, degrees, normalizeDegrees, normalizeRads, type Quaternion, QuaternionApplyToVector, QuaternionFromAxisAngle, QuatHamiltonProduct, rads, type Vector3, Vector3Add } from "./math.js"
 
 interface Keys {
     up: boolean,

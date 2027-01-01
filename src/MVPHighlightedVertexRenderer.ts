@@ -1,6 +1,7 @@
 import { ArrayWithGPUBuffer } from "./ArrayWithGPUBuffer.js"
 import { CameraControler } from "./CameraControler.js"
-import { Vector3 } from "./math.js"
+import { type Vector3 } from "./math.js"
+import mvpHighlightedVertexShaderUrl from './mvpHighlightedVertexShader.wgsl?url'
 
 interface MVPHighlightedVertexRendererParams {
     cameraController: CameraControler
@@ -29,7 +30,8 @@ export class MVPHighlightedVertexRenderer {
         this.didSetup = true
         const device = this.params.device
 
-        const shaderRes = await fetch(new URL('/mvpHighlightedVertexShader.wgsl', import.meta.url))
+        console.log("ASDF", mvpHighlightedVertexShaderUrl)
+        const shaderRes = await fetch(mvpHighlightedVertexShaderUrl)
         const shaderText = await shaderRes.text()
         const shaderModule = this.params.device.createShaderModule({
             label: 'MVPHighlightedVertexRenderer shader module',

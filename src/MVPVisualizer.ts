@@ -1,7 +1,8 @@
 import { ArrayWithGPUBuffer } from "./ArrayWithGPUBuffer.js"
 import { CameraControler } from "./CameraControler.js"
-import * as cubeData from './cubeData.js'
-import { concating, mat4x4Apply, Matrix4x4, Matrix4x4Identity, QuaternionFromAxisAngle, QuatHamiltonProduct, quatToMatrix, translateWorld, Vector3, Vector4 } from "./math.js"
+import * as cubeData from './cubeData'
+import mvpCubeShaderUrl from './mvpCubeShader.wgsl?url'
+import { concating, mat4x4Apply, type Matrix4x4, Matrix4x4Identity, QuaternionFromAxisAngle, QuatHamiltonProduct, quatToMatrix, translateWorld, type Vector3, type Vector4 } from "./math.js"
 import { MVPHighlightedVertexRenderer } from "./MVPHighlightedVertexRenderer.js"
 
 const modes = ['asset', 'model', 'view', 'clipZ', 'clipW', 'ndc'] as const
@@ -252,7 +253,7 @@ export class MVPVisualizer {
         })
 
 
-        const shaderText = await fetch(new URL('/mvpCubeShader.wgsl', import.meta.url)).then(res => res.text())
+        const shaderText = await fetch(mvpCubeShaderUrl).then(res => res.text())
         const shaderModule = device.createShaderModule({
             label: 'MvpCubeShader',
             code: shaderText,

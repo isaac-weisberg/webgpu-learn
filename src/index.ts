@@ -1,12 +1,13 @@
-import { animationTime } from './animationTime.js'
-import { ArrayWithGPUBuffer } from './ArrayWithGPUBuffer.js'
-import { CameraControler } from './CameraControler.js'
-import * as hexagon1 from './hexagon1.js'
-import { Matrix4x4Identity, Matrix4x4L, translateWorld } from './math.js'
-import { MonkeyController } from './MonkeyController.js'
-import { MVPHighlightedVertexRenderer } from './MVPHighlightedVertexRenderer.js'
-import { MVPVisualizer } from './MVPVisualizer.js'
-import { NoclipCameraController } from './NoclipCameraController.js'
+import { animationTime } from './animationTime'
+import { ArrayWithGPUBuffer } from './ArrayWithGPUBuffer'
+import { CameraControler } from './CameraControler'
+import * as hexagon1 from './hexagon1'
+import { Matrix4x4Identity, Matrix4x4L, translateWorld } from './math'
+import { MonkeyController } from './MonkeyController'
+import { MVPHighlightedVertexRenderer } from './MVPHighlightedVertexRenderer'
+import { MVPVisualizer } from './MVPVisualizer'
+import { NoclipCameraController } from './NoclipCameraController'
+import drawHexagon1Url from './drawHexagon1.wgsl?url'
 
 export { }
 const l = console.log
@@ -144,14 +145,14 @@ device.queue.copyExternalImageToTexture(
     { width: monkeyBitmap.width, height: monkeyBitmap.height }
 )
 
-async function getShaderText(url: URL) {
-    const res = await fetch(url)
+async function getShaderText(path: string) {
+    const res = await fetch(path)
     return await res.text()
 }
 
 const hexagonShaderModule = device.createShaderModule({
     label: 'Zone shader',
-    code: await getShaderText(new URL('/drawHexagon1.wgsl', import.meta.url)),
+    code: await getShaderText(drawHexagon1Url),
 })
 
 const vertexBufferLayout: GPUVertexBufferLayout = {

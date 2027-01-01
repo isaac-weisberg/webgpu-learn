@@ -1,4 +1,4 @@
-import { FixedLengthArray } from "./FixedLengthArray.js"
+import { type FixedLengthArray } from "./FixedLengthArray.js"
 
 export type Vector3 = FixedLengthArray<number, 3>
 export type Vector4 = FixedLengthArray<number, 4>

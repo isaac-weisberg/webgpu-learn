@@ -1,5 +1,5 @@
-import { animationTime } from './animationTime.js'
-import { FixedLengthArray } from './FixedLengthArray.js'
+import { animationTime } from './animationTime'
+import { type FixedLengthArray } from './FixedLengthArray'
 
 interface Keys {
     up: boolean,
