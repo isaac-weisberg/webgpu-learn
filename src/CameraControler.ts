@@ -35,7 +35,48 @@ export class CameraControler {
             // to discover:
             // why -1?
             // actually, I know why -1 - because of matrix multiplication - we need to copy the Z value of a vertex to the w value of clip space
+            //      and minus 1 specifically because we are in right handed coordinate space (z forward negative), \
+            //      so stuff in front of camera has negative z, which will need to be flipped for NDC (z forward positive) 
             // why inverse Z requires these specific calculations around near/far
+            /* okay, now I know why Z or inverse Z requires these specific calculations
+            - if we were to linear range mapping, NDCz = (viewZ - n) / (f - n)
+            - this could mean that we can make our m22 = (viewZ - n) / (f - n), m32 = 1
+            - m22 will be multiplied by viewZ, clip space z will be divided by -viewZ - so they cancel out!
+            - !! however, you can immediately see the problem - in this setup the view matrix itself references viewZ of the vertex we are applying it to!
+                This mean the vp matrix is not universal!
+            - so instead we try to do better by using both m22 and m32 in a linear equation
+            - NDCz = (m22 * viewZ + m32) / -viewZ
+                    = -m22 + m32 / -viewZ
+            - In order to express m22 and m32 in terms of n and f, to map from n and f to 1 and 0, we create a system of linear equations
+
+            A = m22, B = m32
+            1) -A + B / n = 1 (we put n and f without minus sign; these are supposed to be negative! but because w will be -viewZ, their negativity will come during divide)
+            2) -A + B / f = 0
+
+            Express A via B in 1:
+            -A + B / n = 1
+            -A = 1 - B / n
+            A = B / n - 1
+
+            Substitute A in 2:
+            -A + B / f = 0
+            -(B / n - 1) + B / f = 0
+            -B / n + 1 + B / f = 0
+            -B / n + B / f = -1
+            (-Bf + Bn) / nf = -1
+            B * (-f + n) / nf = -1
+            B * (n - f) = -nf
+            B = -nf / (n - f)
+            B = nf / (f - n)
+            
+            Substitute B in 2:
+            -A + B / f = 0
+            -A + nf / (f - n) / f = 0
+            -A + n / (f - n) = 0
+            -A = -n / (f - n)
+            A = n / (f - n)
+
+            */
             const projection: Matrix4x4 = [
                 // col 1
                 inverseHalfTan * this.aspectRatio,
